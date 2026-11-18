@@ -27,12 +27,15 @@ mod secure_input;
 mod settings;
 mod shortcut;
 mod signal_handle;
+mod snippets;
 mod system_languages;
 mod transcription_coordinator;
 mod transcription_hook;
 mod tray;
 mod tray_i18n;
 mod utils;
+mod voice_commands;
+mod wake_word;
 pub mod webkit_renderer;
 
 pub use cli::CliArgs;
@@ -719,6 +722,11 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_auto_submit_setting,
             shortcut::change_auto_submit_key_setting,
             shortcut::change_post_process_enabled_setting,
+            shortcut::change_post_process_every_dictation_setting,
+            shortcut::change_snippets_setting,
+            shortcut::change_voice_commands_enabled_setting,
+            shortcut::change_voice_command_agent_enabled_setting,
+            shortcut::change_wake_word_enabled_setting,
             shortcut::change_experimental_enabled_setting,
             shortcut::change_post_process_base_url_setting,
             shortcut::change_post_process_api_format_setting,
@@ -1018,9 +1026,9 @@ pub fn run(cli_args: CliArgs) {
             // for portable mode (redirects WebView2 cache to portable Data dir)
             let mut win_builder =
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
-                    .title("Handy")
+                    .title("Saylo")
                     .inner_size(utils::MAIN_WINDOW_SIZE.0, utils::MAIN_WINDOW_SIZE.1)
-                    .min_inner_size(utils::MAIN_WINDOW_SIZE.0, utils::MAIN_WINDOW_SIZE.1)
+                    .min_inner_size(utils::MAIN_WINDOW_MIN_SIZE.0, utils::MAIN_WINDOW_MIN_SIZE.1)
                     .resizable(true)
                     .maximizable(true)
                     .visible(false);
@@ -1103,6 +1111,10 @@ pub fn run(cli_args: CliArgs) {
             app.manage(TranscriptionCoordinator::new(app_handle.clone()));
 
             initialize_core_logic(&app_handle);
+
+            // Saylo: "Hey Saylo" wake word listener (off unless enabled).
+            app.manage(wake_word::WakeWordManager::new());
+            app.state::<wake_word::WakeWordManager>().apply(&app_handle);
 
             // Secure Input monitor (macOS): detects stuck secure input that
             // silently blocks keyed shortcuts, warns the user, and activates

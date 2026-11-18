@@ -28,8 +28,32 @@ const isNoticeState = (state: OverlayState) =>
   state === "notice" || state === "live_notice";
 
 // Number of reactive bars in the waveform (the simple, smoothed style shared by
-// every overlay form). Mic levels arrive as 16 FFT buckets; we take the first N.
-const WAVE_BARS = 9;
+// every overlay form). Mic levels arrive as 16 FFT buckets.
+const WAVE_BARS = 13;
+
+// Flow Bar shape: bars bulge toward the centre, and the idle wave ripples
+// outward from it. Offsets mirror around the middle (0..4, then -5..-1), so the
+// two halves get matching stagger; negative delays start mid-cycle.
+const WAVE_HALF = Math.ceil(WAVE_BARS / 2);
+const WAVE_OFFSETS = Array.from({ length: WAVE_BARS }, (_, i) =>
+  i < WAVE_HALF ? i : i - WAVE_BARS,
+);
+const WAVE_CENTRE = (WAVE_BARS - 1) / 2;
+// Gaussian envelope: the centre bar can grow to full height while the outer
+// bars stay near their minimum, so the tails read as dots.
+const WAVE_BULGE = Array.from({ length: WAVE_BARS }, (_, i) => {
+  const fromCentre = Math.abs(i - WAVE_CENTRE) / WAVE_CENTRE;
+  return Math.exp(-(fromCentre * fromCentre) / (2 * 0.32 * 0.32));
+});
+// Speech energy sits in the low FFT buckets, so feed those to the middle bars
+// and higher buckets outward. The right side reads one bucket up so the wave
+// isn't a perfect mirror.
+const WAVE_BUCKETS = Array.from({ length: WAVE_BARS }, (_, i) => {
+  const dist = Math.round(Math.abs(i - WAVE_CENTRE));
+  return Math.min(15, dist * 2 + (i > WAVE_CENTRE ? 1 : 0));
+});
+const WAVE_MIN_PX = 3; // equals the bar width, so a quiet bar is a round dot
+const WAVE_MAX_PX = 20;
 
 // Only call out a model load in the Live preview once it has run this long.
 // Warm loads finish in well under this (~0.2s on Apple Silicon, ~1.5s on a
@@ -163,7 +187,7 @@ const RecordingOverlay: React.FC = () => {
           return prev * 0.7 + target * 0.3;
         });
         smoothedLevelsRef.current = smoothed;
-        setLevels(smoothed.slice(0, WAVE_BARS));
+        setLevels(WAVE_BUCKETS.map((bucket) => smoothed[bucket]));
       });
 
       const unlistenStream = await events.streamTextEvent.listen((event) => {
@@ -286,7 +310,17 @@ const RecordingOverlay: React.FC = () => {
         <i
           key={i}
           style={{
-            height: `${Math.max(3, Math.min(18, 3 + Math.pow(v, 0.7) * 15))}px`,
+            height: `${Math.max(
+              WAVE_MIN_PX,
+              Math.min(
+                WAVE_MAX_PX,
+                WAVE_MIN_PX +
+                  Math.pow(v, 0.7) *
+                    (WAVE_MAX_PX - WAVE_MIN_PX) *
+                    WAVE_BULGE[i],
+              ),
+            )}px`,
+            animationDelay: `${0.1 * WAVE_OFFSETS[i]}s`,
           }}
         />
       ))}
@@ -299,25 +333,17 @@ const RecordingOverlay: React.FC = () => {
       aria-label="cancel"
       onClick={() => commands.cancelOperation()}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path
-          d="M4 4 L12 12 M12 4 L4 12"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-      </svg>
+      {/* Rounded square "stop" glyph inside a glowing ring. */}
+      <span className="sx-glyph" aria-hidden="true" />
     </button>
   );
 
-  // dot (left) | waveform (center) | timer + cancel (right) — same structure for
-  // pill & panel, so the Live morph is a pure width change.
+  // waveform (centred in the free space) | timer + stop (right). No leading
+  // slot: the wave starts the pill. Same structure for pill & panel, so the
+  // Live morph is a pure width change.
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase">
-      <div className="sbase-l">
-        <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
-      </div>
-      {waveform}
+      <div className="sbase-main">{waveform}</div>
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && cancelBtn}
@@ -325,14 +351,14 @@ const RecordingOverlay: React.FC = () => {
     </div>
   );
 
-  // spinner (left) | label (center) | cancel (right) — same 3-zone grid as the
-  // listening row, so the label is centered.
+  // spinner + label (centred in the free space) | stop (right) — same 2-zone
+  // grid as the listening row.
   const workingRow = (label: string, showCancel: boolean) => (
     <div className="sbase">
-      <div className="sbase-l">
+      <div className="sbase-main">
         <span className="sspinner" />
+        <span className="swork-label">{label}</span>
       </div>
-      <span className="swork-label">{label}</span>
       <div className="sbase-r">{showCancel && cancelBtn}</div>
     </div>
   );

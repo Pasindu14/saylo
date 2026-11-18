@@ -1,22 +1,28 @@
 @import "../styles/theme.css";
 
 :root {
-  --s-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  /* Near-opaque app surface (theme.css --color-background at 98%). Auto-flips
-     light/dark with --color-background, so no dark-mode override is needed. */
-  --s-surface: color-mix(in srgb, var(--color-background) 98%, transparent);
-  /* Accent = logo pink; flips automatically via --color-logo-primary. */
-  --s-accent: var(--color-logo-primary);
-  /* The rest come from theme.css, which already follows the theme setting. */
-  --s-accent-soft: color-mix(
-    in srgb,
-    var(--color-logo-primary) 20%,
-    transparent
-  );
-  --s-muted: var(--color-ink-2);
-  --s-faint: var(--color-ink-3);
-  --s-border: var(--color-line);
-  --s-hair: var(--color-wash);
+  /* Saylo Flow Bar: a black pill with a slowly spinning rainbow rim and a thin
+     white waveform. It stays dark in both app themes, so these tokens are fixed
+     rather than following theme.css. Spec: docs/saylo/flow-bar-spec.md */
+  --s-font:
+    "Jost Variable", Jost, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --s-surface: #000;
+  --s-text: #fcfcfb;
+  --s-accent: #ff4d00;
+  --s-accent-soft: rgba(255, 77, 0, 0.22);
+  --s-muted: #878683;
+  --s-faint: #71716e;
+  --s-border: transparent;
+  --s-hair: rgba(255, 255, 255, 0.1);
+
+  /* Rim: a plain 1px white edge, no glow. */
+  --fb-rim: #fff;
+  --fb-rim-width: 1px;
+  --fb-bar: linear-gradient(to bottom, #ff9a4d, #ff4d00 45%, #e63500);
+  --fb-bar-glow: 0 0 6px rgba(255, 77, 0, 0.85);
+  --fb-bar-rest: #ff4d00;
+  --fb-bar-live: #ff4d00;
 
   /* Card geometry — single source of truth for the visible overlay sizes. The
      native overlay window (overlay.rs) is sized from these: it must be at least
@@ -31,6 +37,10 @@
   --ov-open-w: 392px; /* Live panel, expanded */
   --ov-base-h: 40px; /* control-row height (.sbase) */
   --ov-cap-max-h: 64px; /* max height of the scrolling live-text region */
+  /* Transparent margin round the card so its neon glow isn't clipped by the
+     window edge. overlay.rs adds 2 × this to the window size and pulls the
+     screen-edge offset in by the same amount, so the pill doesn't move. */
+  --ov-glow: 14px;
 }
 /* ============================================================
    Unified overlay stage — one fixed, transparent container shared by the compact
@@ -48,6 +58,8 @@
   justify-content: center; /* horizontal centering, kept for both forms */
   align-items: flex-end; /* bottom placement: flush to the bottom edge */
   font-family: var(--s-font);
+  color-scheme: dark;
+  padding: var(--ov-glow);
 }
 .ov-stage.top {
   align-items: flex-start; /* top placement: flush to the top edge */
@@ -101,22 +113,39 @@
   width: var(--ov-pill-w);
   /* Never wider than the window: an unaccounted content zoom degrades to a
      narrower card instead of clipping. 2px = our border (no border-box reset). */
-  max-width: calc(100vw - 2px);
-  border-radius: 24px;
+  max-width: calc(100vw - 2 * var(--ov-glow) - 2px);
+  border-radius: 22.5px;
   overflow: hidden;
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   flex: none; /* hold our own width; never let the stage flex shrink the card */
   transform-origin: bottom center;
   background: var(--s-surface);
-  border: 1px solid var(--s-border);
-  /* Flat: no drop shadow, no backdrop blur/saturate (was a glassy gradient look). */
-  /* pop-in plays on mount; morph (width/radius) is a transition */
+  /* The rim is a real border: one curved edge the browser anti-aliases
+     cleanly at any display scale. (Stacked rounded layers faking a rim gave a
+     jagged halo at fractional DPI.) */
+  border: var(--fb-rim-width) solid var(--fb-rim);
+  background-clip: padding-box;
+  color: var(--s-text);
+  /* pop-in plays on mount; morph (width/radius) is a transition. No
+     will-change: a promoted layer is rasterized as a bitmap and goes soft or
+     jaggy on curved edges. */
   animation: scard-pop 460ms cubic-bezier(0.22, 1, 0.36, 1);
   transition:
     width 460ms cubic-bezier(0.22, 1, 0.36, 1),
     border-radius 460ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform, width, opacity;
+}
+/* Content sits above the card background. */
+.scard > * {
+  position: relative;
+  z-index: 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .swave.ready i {
+    animation: none;
+  }
 }
 @keyframes scard-pop {
   from {
@@ -142,7 +171,7 @@
 }
 .scard.working {
   width: var(--ov-work-w);
-  border-radius: 18px;
+  border-radius: 22.5px;
 }
 
 /* Compact form: two fixed widths so the recording→working change is an animatable
@@ -165,7 +194,7 @@
   cursor: pointer;
 }
 .scard.cnotice:not(.open) {
-  border-radius: 24px;
+  border-radius: 22.5px;
 }
 .scard.level-error {
   --notice: var(--color-error);
@@ -188,7 +217,7 @@
 }
 .nlabel {
   font-size: 12px;
-  color: var(--color-text);
+  color: var(--s-text);
   white-space: nowrap;
   min-width: 0;
   overflow: hidden;
@@ -241,7 +270,7 @@
   font-style: italic;
   line-height: 1.35;
   letter-spacing: -0.003em;
-  color: var(--color-text);
+  color: var(--s-text);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
   mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
   scrollbar-width: none; /* Firefox */
@@ -283,19 +312,20 @@
 .sbase {
   height: var(--ov-base-h);
   flex: none; /* the control row never squashes; only the text region gives */
-  padding: 0 10px;
+  padding: 0 5px 0 12px;
   display: grid;
-  /* Equal side columns (min 22px to hold the cancel button) keep the center item
-     — waveform or label — centered whether the pill is at min width or content-
-     sized. */
-  grid-template-columns: minmax(22px, 1fr) auto minmax(22px, 1fr);
+  /* No leading slot: the main item (waveform, or spinner + label) is centred
+     in the free space and the stop button sits on the right. */
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  column-gap: 6px;
 }
-.sbase-l {
+.sbase-main {
   display: flex;
-  padding-left: 5px;
   align-items: center;
-  justify-self: start;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
 }
 .sbase-r {
   display: flex;
@@ -303,7 +333,10 @@
   gap: 10px;
   justify-self: end;
 }
+/* Flow Bar has no status dot: keep its grid slot so the waveform stays
+   centred, but never draw it. */
 .sdot {
+  visibility: hidden;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -344,88 +377,102 @@
   opacity: 1;
 }
 
-/* Waveform — reactive only after the first microphone callback. While arming,
-   a muted travelling pulse acknowledges the shortcut without pretending that
-   audio levels are already being received. */
+/* Waveform (Flow Bar style): thin 2px bars, translucent white at rest and solid
+   white once mic samples flow. Height tracks the live mic level (set inline);
+   a 1s wave rides on top, staggered outward from the centre via inline
+   animation-delay. While arming, the bars sit flat and dim. */
 .swave {
   display: flex;
   align-items: center;
   gap: 3px;
-  padding-right: 8px;
-  height: 18px;
+  height: 20px;
   flex: none;
 }
 .swave i {
-  width: 4px;
+  width: 3px;
   min-height: 3px;
-  max-height: 18px;
-  border-radius: 2px;
-  background: var(--s-accent);
+  max-height: 20px;
+  border-radius: 999px;
+  background: var(--fb-bar);
+  box-shadow: var(--fb-bar-glow);
+  transform-origin: center;
+  will-change: transform;
   transition:
     height 80ms linear,
     background-color 180ms ease,
     opacity 180ms ease;
 }
+.swave.ready i {
+  animation: fb-wave 1s ease-in-out infinite;
+}
 .swave.arming i {
-  height: 6px !important;
-  background: var(--s-muted);
-  opacity: 0.35;
-  animation: swave-arming 900ms ease-in-out infinite;
+  height: 3px !important;
+  opacity: 0.55;
+  animation: fb-wave-arming 900ms ease-in-out infinite;
 }
-.swave.arming i:nth-child(2),
-.swave.arming i:nth-child(8) {
-  animation-delay: 75ms;
-}
-.swave.arming i:nth-child(3),
-.swave.arming i:nth-child(7) {
-  animation-delay: 150ms;
-}
-.swave.arming i:nth-child(4),
-.swave.arming i:nth-child(6) {
-  animation-delay: 225ms;
-}
-.swave.arming i:nth-child(5) {
-  animation-delay: 300ms;
-}
-@keyframes swave-arming {
+@keyframes fb-wave {
   0%,
   100% {
-    transform: scaleY(0.55);
-    opacity: 0.25;
+    transform: scaleY(1);
   }
-  50% {
+  20% {
+    transform: scaleY(1.2);
+  }
+  40% {
     transform: scaleY(1.5);
-    opacity: 0.7;
+  }
+  80% {
+    transform: scaleY(1.1);
+  }
+  90% {
+    transform: scaleY(1.3);
   }
 }
+@keyframes fb-wave-arming {
+  50% {
+    opacity: 0.2;
+  }
+}
+/* Stop button: a glowing ember ring with a soft white rounded square. */
 .sx {
-  width: 22px;
-  height: 22px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   flex: none;
   padding: 0;
-  border: 0;
+  border: 1px solid rgba(255, 138, 61, 0.45);
   -webkit-appearance: none;
   appearance: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--s-muted);
-  background: var(--s-hair);
+  background: radial-gradient(
+    circle at 50% 40%,
+    rgba(255, 110, 40, 0.42),
+    rgba(150, 40, 0, 0.35) 60%,
+    rgba(70, 18, 0, 0.5)
+  );
+  box-shadow:
+    0 0 8px rgba(255, 77, 0, 0.45),
+    inset 0 0 6px rgba(255, 120, 50, 0.35);
   cursor: pointer;
   transition:
-    background-color 150ms ease,
-    color 150ms ease,
+    box-shadow 150ms ease,
+    filter 150ms ease,
     transform 100ms ease;
 }
-.sx svg {
-  width: 9px;
-  height: 9px;
-  display: block;
+.sx-glyph {
+  width: 10px;
+  height: 10px;
+  border-radius: 2.5px;
+  background: #fff3ec;
+  box-shadow: 0 0 6px rgba(255, 230, 215, 0.6);
 }
 .sx:hover {
-  background: var(--s-accent-soft);
-  color: var(--color-text);
+  filter: brightness(1.15);
+  box-shadow:
+    0 0 12px rgba(255, 77, 0, 0.7),
+    inset 0 0 8px rgba(255, 120, 50, 0.45);
   transform: scale(1.05);
 }
 .sx:active {

@@ -12,18 +12,18 @@ export const SettingsGroup: React.FC<SettingsGroupProps> = ({
   children,
 }) => {
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {title && (
-        <div className="px-4">
-          <h2 className="text-xs font-medium text-ink-3 uppercase tracking-wide">
+        <div className="px-1">
+          <h2 className="text-[13px] font-medium text-ink-3 uppercase tracking-[0.08em]">
             {title}
           </h2>
           {description && (
-            <p className="text-xs text-ink-3 mt-1">{description}</p>
+            <p className="text-[13px] text-ink-3 mt-1">{description}</p>
           )}
         </div>
       )}
-      <div className="bg-background border border-line rounded-lg overflow-visible">
+      <div className="bg-background border border-line rounded-[18px] overflow-visible">
         <div className="divide-y divide-line">{children}</div>
       </div>
     </div>

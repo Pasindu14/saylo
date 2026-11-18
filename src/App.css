@@ -8,6 +8,7 @@
 @theme inline {
   --color-text: var(--color-text);
   --color-background: var(--color-background);
+  --color-shell: var(--color-shell);
   --color-background-ui: var(--color-background-ui);
   --color-logo-primary: var(--color-logo-primary);
   --color-warning: var(--color-warning);
@@ -39,12 +40,17 @@
 /* Onboarding's scale in px (rem steps land on fractions at a 15px root).
    Names avoid Tailwind's defaults, which Settings still uses. */
 @theme {
+  /* Saylo brand typeface: Jost everywhere, system fonts as fallback.
+     --font-sans is Tailwind's base font, so Settings picks it up too. */
+  --font-sans:
+    "Jost Variable", Jost, system-ui, -apple-system, "Segoe UI Variable Text",
+    "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --font-display:
-    ui-rounded, "SF Pro Rounded", system-ui, -apple-system,
+    "Jost Variable", Jost, system-ui, -apple-system,
     "Segoe UI Variable Display", "Segoe UI", sans-serif;
   --font-ui:
-    system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto,
-    "Noto Sans", sans-serif;
+    "Jost Variable", Jost, system-ui, -apple-system, "Segoe UI Variable Text",
+    "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --font-cjk-subset:
     "Handy CJK Subset", -apple-system, "Segoe UI Variable Text", "Segoe UI",
     system-ui, sans-serif;

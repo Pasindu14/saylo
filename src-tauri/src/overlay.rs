@@ -48,12 +48,17 @@ tauri_panel! {
 // width from 172 (--ov-rest-w) to 216 (--ov-work-w) and expands from center, so
 // the window must fit the widest state plus a little slack. The longest notice
 // titles need nearly all of it.
-const OVERLAY_WIDTH: f64 = 266.0;
-const OVERLAY_HEIGHT: f64 = 50.0;
+// Saylo's neon pill glows past its edges, so the page pads the card by
+// `--ov-glow` (RecordingOverlay.css) on every side. Windows grow by twice that,
+// and the screen-edge offsets below shrink by it, so the pill itself stays put.
+const OVERLAY_GLOW: f64 = 14.0;
+
+const OVERLAY_WIDTH: f64 = 266.0 + 2.0 * OVERLAY_GLOW;
+const OVERLAY_HEIGHT: f64 = 50.0 + 2.0 * OVERLAY_GLOW;
 
 // Actual is 394x118, just a little extra
-const OVERLAY_STREAM_WIDTH: f64 = 400.0;
-const OVERLAY_STREAM_HEIGHT: f64 = 120.0;
+const OVERLAY_STREAM_WIDTH: f64 = 400.0 + 2.0 * OVERLAY_GLOW;
+const OVERLAY_STREAM_HEIGHT: f64 = 120.0 + 2.0 * OVERLAY_GLOW;
 
 const NOTICE_STATE: &str = "notice";
 const LIVE_NOTICE_STATE: &str = "live_notice";
@@ -87,16 +92,18 @@ fn overlay_dimensions(state: &str) -> (f64, f64) {
 static LAST_MIC_LEVEL_EMIT: AtomicU64 = AtomicU64::new(0);
 const EMIT_THROTTLE_MS: u64 = 33; // ~30 FPS
 
+// Offsets are measured to the window edge; the visible pill sits OVERLAY_GLOW
+// further in. On Windows/Linux the top pill can't get closer than the glow.
 #[cfg(target_os = "macos")]
-const OVERLAY_TOP_OFFSET: f64 = 46.0;
+const OVERLAY_TOP_OFFSET: f64 = 46.0 - OVERLAY_GLOW;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
-const OVERLAY_TOP_OFFSET: f64 = 4.0;
+const OVERLAY_TOP_OFFSET: f64 = 0.0;
 
 #[cfg(target_os = "macos")]
-const OVERLAY_BOTTOM_OFFSET: f64 = 15.0;
+const OVERLAY_BOTTOM_OFFSET: f64 = 15.0 - OVERLAY_GLOW;
 
 #[cfg(any(target_os = "windows", target_os = "linux"))]
-const OVERLAY_BOTTOM_OFFSET: f64 = 40.0;
+const OVERLAY_BOTTOM_OFFSET: f64 = 40.0 - OVERLAY_GLOW;
 
 /// Configures the edge and offset of a GTK layer surface. gtk-layer-shell
 /// commits anchor and margin changes itself, including while the surface is
@@ -929,7 +936,7 @@ mod tests {
                 OVERLAY_HEIGHT,
                 OverlayPosition::Bottom,
             ),
-            (3641, 2025, 399, 75)
+            (3620, 2004, 441, 117)
         );
         assert_eq!(
             windows_overlay_bounds(
@@ -941,7 +948,7 @@ mod tests {
                 OVERLAY_HEIGHT,
                 OverlayPosition::Top,
             ),
-            (3641, 6, 399, 75)
+            (3620, 0, 441, 117)
         );
     }
 
@@ -958,7 +965,7 @@ mod tests {
                 OVERLAY_STREAM_HEIGHT,
                 OverlayPosition::Bottom,
             ),
-            (-1530, 1040, 500, 150)
+            (-1548, 1023, 535, 185)
         );
     }
 
@@ -977,10 +984,11 @@ mod tests {
             OVERLAY_STREAM_HEIGHT,
             OverlayPosition::Bottom,
         );
-        // 400x120 logical at 1.25 DPI x 1.1 text, still centered horizontally.
-        assert_eq!((x, y, width, height), (-1555, 1025, 550, 165));
-        // Bottom edge unchanged from the 1.0 case above (1040 + 150).
-        assert_eq!(y + height, 1190);
+        // 428x148 logical (400x120 plus the pill's glow margin) at 1.25 DPI x
+        // 1.1 text, still centered horizontally.
+        assert_eq!((x, y, width, height), (-1575, 1004, 589, 204));
+        // Bottom edge unchanged from the 1.0 case above (1023 + 185).
+        assert_eq!(y + height, 1208);
 
         let (_, top_y, _, _) = windows_overlay_bounds(
             monitor_position,
@@ -992,6 +1000,8 @@ mod tests {
             OverlayPosition::Top,
         );
         // Top offset rides the DPI scale alone, so the top edge doesn't move.
-        assert_eq!(top_y, -195);
+        // Saylo pins the top window edge to the screen (offset 0); the glow
+        // margin keeps the visible pill off the edge.
+        assert_eq!(top_y, -200);
     }
 }

@@ -23,7 +23,10 @@ pub fn redact_text(text: &str) -> &str {
 }
 
 /// Main window's opening and minimum page size, in logical pixels.
-pub const MAIN_WINDOW_SIZE: (f64, f64) = (720.0, 600.0);
+/// Default size: roomy enough for the Home page's two columns.
+pub const MAIN_WINDOW_SIZE: (f64, f64) = (1080.0, 740.0);
+/// Smallest usable size; below ~1000px wide Home stacks into one column.
+pub const MAIN_WINDOW_MIN_SIZE: (f64, f64) = (720.0, 600.0);
 
 /// Title bar height in logical pixels (macOS draws it inside the inner size).
 /// Call on the main thread.

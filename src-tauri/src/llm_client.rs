@@ -236,7 +236,7 @@ impl ProviderClient {
 
 /// Process-wide client. A short idle timeout and TCP keepalive keep the pool
 /// from handing out connections that died during sleep or a network change.
-fn shared_client() -> Result<&'static reqwest::Client, String> {
+pub(crate) fn shared_client() -> Result<&'static reqwest::Client, String> {
     static SHARED: OnceLock<reqwest::Client> = OnceLock::new();
     if let Some(client) = SHARED.get() {
         return Ok(client);
@@ -248,6 +248,45 @@ fn shared_client() -> Result<&'static reqwest::Client, String> {
         .build()
         .map_err(|e| report_reqwest_error("Failed to build HTTP client", &e))?;
     Ok(SHARED.get_or_init(|| client))
+}
+
+/// How long a warmed Ollama model stays in memory. Saylo pre-warms on every
+/// recording, so this only has to outlast the gap between dictations.
+const OLLAMA_WARM_KEEP_ALIVE: &str = "60m";
+
+/// Saylo: ask a local Ollama to load `model` now (a generate call with no
+/// prompt only loads it), so the cleanup after this recording doesn't pay the
+/// ~2 s cold load. Fire-and-forget: runs while the user is still talking, and a
+/// failure only means the cleanup call loads the model itself.
+pub fn warm_up_ollama(base_url: &str, model: &str) {
+    let root = base_url
+        .trim_end_matches('/')
+        .trim_end_matches("/v1")
+        .to_string();
+    let model = model.to_string();
+    if model.is_empty() {
+        return;
+    }
+    tauri::async_runtime::spawn(async move {
+        let Ok(client) = shared_client() else {
+            return;
+        };
+        let started = std::time::Instant::now();
+        let body = serde_json::json!({ "model": model, "keep_alive": OLLAMA_WARM_KEEP_ALIVE });
+        match client
+            .post(format!("{root}/api/generate"))
+            .json(&body)
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await
+        {
+            Ok(resp) if resp.status().is_success() => {
+                debug!("Ollama '{}' warm in {:?}", model, started.elapsed())
+            }
+            Ok(resp) => debug!("Ollama warm-up for '{}' returned {}", model, resp.status()),
+            Err(e) => debug!("Ollama warm-up for '{}' failed: {}", model, e),
+        }
+    });
 }
 
 /// Create an HTTP client with provider-specific headers

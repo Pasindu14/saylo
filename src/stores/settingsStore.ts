@@ -5,6 +5,7 @@ import type {
   AppSettings as Settings,
   AudioDevice,
   PostProcessApiFormat,
+  Snippet,
   ChineseScript,
   TranscribeAcceleratorSetting,
   ShortcutActivation,
@@ -164,6 +165,15 @@ const settingUpdaters: {
   history_limit: (value) => commands.updateHistoryLimit(value as number),
   post_process_enabled: (value) =>
     commands.changePostProcessEnabledSetting(value as boolean),
+  post_process_every_dictation: (value) =>
+    commands.changePostProcessEveryDictationSetting(value as boolean),
+  snippets: (value) => commands.changeSnippetsSetting(value as Snippet[]),
+  voice_commands_enabled: (value) =>
+    commands.changeVoiceCommandsEnabledSetting(value as boolean),
+  voice_command_agent_enabled: (value) =>
+    commands.changeVoiceCommandAgentEnabledSetting(value as boolean),
+  wake_word_enabled: (value) =>
+    commands.changeWakeWordEnabledSetting(value as boolean),
   post_process_selected_prompt_id: (value) =>
     commands.setPostProcessSelectedPrompt(value as string),
   mute_while_recording: (value) =>

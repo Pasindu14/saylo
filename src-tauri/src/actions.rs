@@ -16,7 +16,7 @@ use crate::utils::{
     self, show_processing_overlay, show_recording_overlay, show_transcribing_overlay,
 };
 use crate::TranscriptionCoordinator;
-use log::{debug, error, warn};
+use log::{debug, error, info, warn};
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -134,6 +134,9 @@ pub trait ShortcutAction: Send + Sync {
 // Transcribe Action
 struct TranscribeAction {
     post_process: bool,
+    /// Saylo voice command: the speech is an instruction to carry out
+    /// (voice_commands::run), not text to paste.
+    command: bool,
 }
 
 /// Field name for structured output JSON schema
@@ -291,7 +294,7 @@ async fn post_process_transcription(
     // Ask these providers to skip reasoning/thinking — post-processing rarely
     // benefits from it and it adds seconds of latency. llm_client picks the
     // field the endpoint understands and retries without it if rejected.
-    let disable_reasoning = matches!(provider.id.as_str(), "custom" | "openrouter");
+    let disable_reasoning = matches!(provider.id.as_str(), "custom" | "openrouter" | "ollama");
 
     if provider.supports_structured_output {
         debug!("Using structured outputs for provider '{}'", provider.id);
@@ -467,6 +470,7 @@ pub(crate) async fn process_transcription_output(
     let mut post_process_failed = false;
 
     if post_process {
+        let cleanup_started = Instant::now();
         // A reply that's blank once cleaned is no better than none.
         let outcome = match tokio::time::timeout(
             POST_PROCESS_TIMEOUT,
@@ -485,6 +489,15 @@ pub(crate) async fn process_transcription_output(
                 PostProcessOutcome::Failed
             }
         };
+        info!(
+            "AI cleanup finished in {:.2}s ({})",
+            cleanup_started.elapsed().as_secs_f32(),
+            match &outcome {
+                PostProcessOutcome::Done(_) => "done",
+                PostProcessOutcome::Failed => "failed",
+                PostProcessOutcome::Skipped => "skipped",
+            }
+        );
         match outcome {
             PostProcessOutcome::Skipped => {}
             PostProcessOutcome::Failed => post_process_failed = true,
@@ -503,6 +516,12 @@ pub(crate) async fn process_transcription_output(
                 }
             }
         }
+    }
+
+    // Snippets run last, on the cleaned text, so the AI model never rewrites an
+    // expansion (an email address, a signature).
+    if !settings.snippets.is_empty() {
+        final_text = crate::snippets::expand(&final_text, &settings.snippets);
     }
 
     ProcessedTranscription {
@@ -533,6 +552,30 @@ impl ShortcutAction for TranscribeAction {
                 debug!("VAD pre-load failed: {}", e);
             }
         });
+        // Saylo: if this dictation will be cleaned up by a local Ollama model,
+        // load that model now, while the user is still talking.
+        {
+            let s = get_settings(app);
+            let cleans_up =
+                s.post_process_enabled && (self.post_process || s.post_process_every_dictation);
+            if self.command || cleans_up {
+                let provider = if self.command {
+                    s.post_process_provider("ollama")
+                } else {
+                    s.active_post_process_provider()
+                };
+                if let Some(provider) = provider {
+                    if provider.id == "ollama" {
+                        let model = s
+                            .post_process_models
+                            .get(&provider.id)
+                            .cloned()
+                            .unwrap_or_default();
+                        crate::llm_client::warm_up_ollama(&provider.base_url, &model);
+                    }
+                }
+            }
+        }
         let kickoff_elapsed = kickoff_started.elapsed();
 
         // Don't open the mic if nothing can transcribe the recording. A load
@@ -736,7 +779,14 @@ impl ShortcutAction for TranscribeAction {
         play_feedback_sound(app, SoundType::Stop);
 
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
-        let post_process = self.post_process;
+                                                 // The dedicated shortcut always cleans up; with "every dictation" on,
+                                                 // the main shortcut does too.
+        let command = self.command;
+        let post_process = !command
+            && (self.post_process || {
+                let s = get_settings(app);
+                s.post_process_enabled && s.post_process_every_dictation
+            });
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -830,6 +880,30 @@ impl ShortcutAction for TranscribeAction {
                                 transcription_time.elapsed(),
                                 utils::redact_text(&transcription)
                             );
+
+                            // Saylo voice command: carry it out instead of
+                            // pasting. Not saved to history.
+                            if command {
+                                // Commands never enter history, so their audio
+                                // would never be cleaned up: drop it now.
+                                if wav_saved {
+                                    let _ = std::fs::remove_file(&wav_path_for_verify);
+                                }
+                                show_processing_overlay(&ah);
+                                let outcome = complete_unless_cancelled(
+                                    crate::voice_commands::run(&ah, &transcription),
+                                    || rm.was_cancelled_since(cancel_generation),
+                                )
+                                .await;
+                                match outcome {
+                                    Some(Ok(done)) => debug!("Voice command: {done}"),
+                                    Some(Err(e)) => warn!("Voice command failed: {e}"),
+                                    None => debug!("Voice command cancelled"),
+                                }
+                                utils::hide_recording_overlay(&ah);
+                                set_tray_state(&ah, TrayIconState::Idle);
+                                return;
+                            }
 
                             if post_process {
                                 if use_streaming_overlay {
@@ -1093,11 +1167,22 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         "transcribe".to_string(),
         Arc::new(TranscribeAction {
             post_process: false,
+            command: false,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "transcribe_with_post_process".to_string(),
-        Arc::new(TranscribeAction { post_process: true }) as Arc<dyn ShortcutAction>,
+        Arc::new(TranscribeAction {
+            post_process: true,
+            command: false,
+        }) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "command".to_string(),
+        Arc::new(TranscribeAction {
+            post_process: false,
+            command: true,
+        }) as Arc<dyn ShortcutAction>,
     );
     map.insert(
         "cancel".to_string(),

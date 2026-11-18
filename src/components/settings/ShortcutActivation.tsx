@@ -17,6 +17,13 @@ export const ShortcutActivationSetting: React.FC<ShortcutActivationProps> =
 
     const options = [
       {
+        value: "hold_or_double_tap",
+        label: t("settings.general.shortcutActivation.options.holdOrDoubleTap"),
+        description: t(
+          "settings.general.shortcutActivation.descriptions.hold_or_double_tap",
+        ),
+      },
+      {
         value: "hold_or_toggle",
         label: t("settings.general.shortcutActivation.options.holdOrToggle"),
         description: t(

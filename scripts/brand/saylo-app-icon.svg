@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <!-- Saylo app icon: the mark on a near-black tile, echoing the black Flow Bar pill. -->
+  <defs>
+    <linearGradient id="tile" x1="512" y1="40" x2="512" y2="984" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1e1e1e"/>
+      <stop offset="1" stop-color="#0a0a0a"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="80" y1="60" x2="944" y2="964" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".16"/>
+      <stop offset=".5" stop-color="#ffffff" stop-opacity=".03"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".08"/>
+    </linearGradient>
+    <linearGradient id="saylo-fill" x1="14" y1="10" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff7a1a"/>
+      <stop offset="1" stop-color="#ff4d00"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="512" cy="500" r="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff4d00" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#ff4d00" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="40" y="40" width="944" height="944" rx="216" fill="url(#tile)"/>
+  <rect x="41.5" y="41.5" width="941" height="941" rx="214.5" stroke="url(#rim)" stroke-width="3"/>
+  <circle cx="512" cy="500" r="380" fill="url(#glow)"/>
+  <!-- Mark (120-unit artwork) scaled ×5.4 and centred optically. -->
+  <g transform="translate(188 172) scale(5.4)">
+    <path fill="url(#saylo-fill)" d="M46 12h28c21 0 38 17 38 38s-17 38-38 38H50.5L26.6 106.4c-2.9 2.2-6.9-.6-5.8-4.1L26.4 84C15.5 77.4 8 65.5 8 50c0-21 17-38 38-38Z"/>
+    <g fill="#fff">
+      <rect x="25" y="42" width="8" height="16" rx="4"/>
+      <rect x="41" y="35" width="8" height="30" rx="4"/>
+      <rect x="57" y="28" width="8" height="44" rx="4"/>
+      <rect x="73" y="35" width="8" height="30" rx="4"/>
+      <rect x="89" y="42" width="8" height="16" rx="4"/>
+    </g>
+  </g>
+</svg>

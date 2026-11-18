@@ -10,6 +10,13 @@ default-run = "handy"
 [profile.dev]
 incremental = true # Compile your binary in smaller steps.
 
+# Saylo: optimize every dependency even in dev builds. Unoptimized image
+# decoding made restoring a screenshot on the clipboard take ~2.4 s per paste,
+# and audio resampling / VAD are hot paths too. Our own crate stays at
+# opt-level 0, so incremental rebuilds stay fast.
+[profile.dev.package."*"]
+opt-level = 3
+
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]

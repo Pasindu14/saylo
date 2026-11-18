@@ -433,6 +433,9 @@ pub fn init_shortcuts(app: &AppHandle) -> Result<(), String> {
         if id == "transcribe_with_post_process" && !user_settings.post_process_enabled {
             continue;
         }
+        if id == "command" && !user_settings.voice_commands_enabled {
+            continue;
+        }
 
         let binding = user_settings
             .bindings

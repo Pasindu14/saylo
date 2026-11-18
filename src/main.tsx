@@ -2,6 +2,9 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { platform } from "@tauri-apps/plugin-os";
 import App from "./App";
+// Saylo typeface (Jost, OFL), bundled for offline use.
+import "@fontsource-variable/jost";
+import "@fontsource-variable/jost/wght-italic.css";
 import { installCompatShims } from "./lib/compat";
 import {
   applyTheme,
