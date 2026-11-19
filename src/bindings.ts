@@ -294,6 +294,24 @@ async changeWakeWordEnabledSetting(enabled: boolean) : Promise<Result<null, stri
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Saylo accent color. Saved, then broadcast so the overlay window recolors
+ * live (the main window already holds the new value).
+ */
+async changeAccentColorSetting(color: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_accent_color_setting", { color }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The pill's stop button while Claude is working.
+ */
+async cancelVoiceAgent() : Promise<void> {
+    await TAURI_INVOKE("cancel_voice_agent");
+},
 async changeExperimentalEnabledSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_experimental_enabled_setting", { enabled }) };
@@ -1221,7 +1239,11 @@ wake_word_dir?: string;
  * Wake word model file (.onnx). Empty = the trained "Hey Saylo" model in
  * `<wake_word_dir>\hey_saylo\models\hey_saylo.onnx`.
  */
-wake_word_model?: string; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; 
+wake_word_model?: string; 
+/**
+ * Saylo accent color (#rrggbb) for buttons, highlights and the pill.
+ */
+accent_color?: string; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; 
 /**
  * Experimental, macOS only: move a Bluetooth headset (AirPods) to this
  * Mac while recording, so its microphone does not return silence while

@@ -24,6 +24,7 @@ pub mod portable;
 #[cfg(target_os = "linux")]
 mod primary_selection;
 mod secure_input;
+mod send_phrase;
 mod settings;
 mod shortcut;
 mod signal_handle;
@@ -34,6 +35,7 @@ mod transcription_hook;
 mod tray;
 mod tray_i18n;
 mod utils;
+mod voice_agent;
 mod voice_commands;
 mod wake_word;
 pub mod webkit_renderer;
@@ -727,6 +729,8 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_voice_commands_enabled_setting,
             shortcut::change_voice_command_agent_enabled_setting,
             shortcut::change_wake_word_enabled_setting,
+            shortcut::change_accent_color_setting,
+            voice_agent::cancel_voice_agent,
             shortcut::change_experimental_enabled_setting,
             shortcut::change_post_process_base_url_setting,
             shortcut::change_post_process_api_format_setting,

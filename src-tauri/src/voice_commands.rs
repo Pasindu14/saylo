@@ -7,9 +7,9 @@
 //!    YouTube, media keys, volume, open a folder). Saylo's own code then runs
 //!    it. The model only picks; it never acts.
 //! 2. **Claude agent** (multi-step tasks). Anything that needs reading pages,
-//!    logging in or several steps opens a visible Windows Terminal running
-//!    Claude Code with Claude in Chrome, so the user watches and approves each
-//!    step. Nothing runs unattended.
+//!    logging in or several steps goes to Claude Code, running hidden and
+//!    working only in Chrome (see `voice_agent.rs`). The pill shows each step,
+//!    and Claude stops before any send / post / buy for the user to click.
 //!
 //! The parsing and validation layer is pure and unit-tested; the executors at
 //! the bottom touch the OS.
@@ -20,7 +20,7 @@ use regex::Regex;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::settings::get_settings;
@@ -156,6 +156,130 @@ pub fn normalize_web_url(raw: &str) -> Option<String> {
     matches!(url.scheme(), "http" | "https").then(|| url.to_string())
 }
 
+// ---------------------------------------------------------------------------
+// Live status for the recording pill
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, serde::Serialize)]
+struct CommandStatus<'a> {
+    /// thinking | running | done | failed | none
+    phase: &'a str,
+    label: &'a str,
+}
+
+/// Tell the recording pill what the command is doing right now.
+fn show_status(app: &AppHandle, phase: &str, label: &str) {
+    let _ = app.emit_to(
+        "recording_overlay",
+        "command-status",
+        CommandStatus { phase, label },
+    );
+}
+
+fn browser_label(browser: Browser) -> &'static str {
+    match browser {
+        Browser::Chrome => "Chrome",
+        Browser::Edge => "Edge",
+        Browser::Firefox => "Firefox",
+        Browser::Brave => "Brave",
+    }
+}
+
+/// "https://www.youtube.com/" -> "YouTube"; other sites -> their host.
+pub fn site_label(url: &str) -> String {
+    let host = reqwest::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_string))
+        .unwrap_or_else(|| url.to_string());
+    let host = host.trim_start_matches("www.").to_string();
+    const NAMES: &[(&str, &str)] = &[
+        ("youtube.com", "YouTube"),
+        ("mail.google.com", "Gmail"),
+        ("maps.google.com", "Google Maps"),
+        ("drive.google.com", "Google Drive"),
+        ("google.com", "Google"),
+        ("github.com", "GitHub"),
+        ("facebook.com", "Facebook"),
+        ("instagram.com", "Instagram"),
+        ("linkedin.com", "LinkedIn"),
+        ("x.com", "X"),
+        ("netflix.com", "Netflix"),
+        ("chatgpt.com", "ChatGPT"),
+        ("claude.ai", "Claude"),
+        ("web.whatsapp.com", "WhatsApp"),
+    ];
+    NAMES
+        .iter()
+        .find(|(h, _)| host == *h)
+        .map(|(_, n)| n.to_string())
+        .unwrap_or(host)
+}
+
+fn title_case(s: &str) -> String {
+    let mut c = s.trim().chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+        None => String::new(),
+    }
+}
+
+fn in_browser(browser: &Option<Browser>) -> String {
+    browser
+        .map(|b| format!(" in {}", browser_label(b)))
+        .unwrap_or_default()
+}
+
+fn volume_label(change: VolumeChange) -> String {
+    match change {
+        VolumeChange::Set(level) => format!("Volume {level}%"),
+        VolumeChange::By(n) if n >= 0 => "Volume up".into(),
+        VolumeChange::By(_) => "Volume down".into(),
+    }
+}
+
+fn media_label(key: MediaKey) -> &'static str {
+    match key {
+        MediaKey::PlayPause => "Play / pause",
+        MediaKey::Next => "Next track",
+        MediaKey::Previous => "Previous track",
+        MediaKey::Mute => "Mute",
+    }
+}
+
+/// What the pill says while the action runs.
+pub fn describe_running(action: &Action) -> String {
+    match action {
+        Action::OpenApp(name) => format!("Opening {}\u{2026}", title_case(name)),
+        Action::OpenUrl { url, browser } => {
+            format!("Opening {}{}\u{2026}", site_label(url), in_browser(browser))
+        }
+        Action::YoutubePlay { query, .. } => {
+            format!("Finding \u{201c}{query}\u{201d} on YouTube\u{2026}")
+        }
+        Action::Media(key) => media_label(*key).to_string(),
+        Action::Volume(change) => volume_label(*change),
+        Action::OpenFolder(name) => format!("Opening {}\u{2026}", title_case(name)),
+        Action::Agent(_) => "Handing it to Claude\u{2026}".into(),
+        Action::None => String::new(),
+    }
+}
+
+/// What the pill says when the action succeeded.
+pub fn describe_done(action: &Action) -> String {
+    match action {
+        Action::OpenApp(name) => format!("Opened {}", title_case(name)),
+        Action::OpenUrl { url, browser } => {
+            format!("Opened {}{}", site_label(url), in_browser(browser))
+        }
+        Action::YoutubePlay { query, .. } => format!("Playing \u{201c}{query}\u{201d}"),
+        Action::Media(key) => media_label(*key).to_string(),
+        Action::Volume(change) => volume_label(*change),
+        Action::OpenFolder(name) => format!("Opened {}", title_case(name)),
+        Action::Agent(_) => "Claude is on it in Chrome".into(),
+        Action::None => String::new(),
+    }
+}
+
 /// Well-known sites people name out loud ("open YouTube", "go to Gmail").
 const KNOWN_SITES: &[(&str, &str)] = &[
     ("youtube", "https://www.youtube.com"),
@@ -192,6 +316,41 @@ pub fn known_site_in(transcript: &str) -> Option<String> {
         .iter()
         .find(|(name, _)| padded.contains(&format!(" {name} ")))
         .and_then(|(_, url)| normalize_web_url(url))
+}
+
+/// Words that carry no search meaning in "go to youtube and open up X video".
+static VIDEO_FILLER: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?i)\b(go to|go on|open up|open|on|in|at|play|watch|find|search for|search|show me|show|put on|youtube|chrome|edge|firefox|brave|browser|and|then|a|an|the|me|my|please|video|videos|clip|clips|channel)\b",
+    )
+    .expect("video filler regex")
+});
+
+/// What to search YouTube for, from the user's words: "go to YouTube and open
+/// up MrBeast video" -> "MrBeast".
+pub fn video_query_from(transcript: &str) -> Option<String> {
+    let stripped = VIDEO_FILLER.replace_all(transcript, " ");
+    let q = stripped
+        .split(|c: char| c.is_whitespace() || matches!(c, ',' | '.' | '!' | '?'))
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let q = q.trim_matches(['\'', '"']).to_string();
+    (!q.is_empty()).then_some(q)
+}
+
+/// A YouTube link deeper than the home page. Small models invent these
+/// (`/watch?v=mrbeast`, `/user/MrBeast600`), so they are never opened as-is.
+pub fn is_youtube_deep_link(url: &str) -> bool {
+    let Ok(u) = reqwest::Url::parse(url) else {
+        return false;
+    };
+    let host = u
+        .host_str()
+        .unwrap_or("")
+        .trim_start_matches("www.")
+        .trim_start_matches("m.");
+    (host == "youtube.com" || host == "youtu.be") && (u.path() != "/" || u.query().is_some())
 }
 
 fn is_browser_name(app: &str) -> bool {
@@ -310,6 +469,17 @@ pub fn to_action(raw: &RawIntent, transcript: &str, agent_enabled: bool) -> Acti
                 .or_else(|| non_empty(&raw.path))
                 .unwrap_or_default();
             match normalize_web_url(&candidate).or_else(|| known_site_in(&transcript)) {
+                // A made-up YouTube link: play the top result for what the
+                // user actually said instead.
+                Some(url) if is_youtube_deep_link(&url) => {
+                    match non_empty(&raw.query).or_else(|| video_query_from(&transcript)) {
+                        Some(query) => Action::YoutubePlay { query, browser },
+                        None => Action::OpenUrl {
+                            url: "https://www.youtube.com/".into(),
+                            browser,
+                        },
+                    }
+                }
                 Some(url) => Action::OpenUrl { url, browser },
                 None => Action::None,
             }
@@ -375,7 +545,7 @@ const INTENT_SYSTEM_PROMPT: &str = r#"You turn a spoken voice command into ONE J
 
 Actions:
 - open_app: open a program. Fill "app" with its plain name (chrome, notepad, spotify, word, settings...).
-- open_url: open a website. Fill "url" (full https URL; turn "youtube" into https://www.youtube.com). Fill "app" only if the user named a browser.
+- open_url: open a website's home page. Never invent links with paths or IDs. Fill "url" (full https URL; turn "youtube" into https://www.youtube.com). Fill "app" only if the user named a browser.
 - web_search: search the web. Fill "query". Fill "site" with "google" or "youtube".
 - youtube_play: play a video or song on YouTube. Fill "query" with what to play. Fill "app" if a browser was named.
 - media: control what is playing. Fill "key": play_pause, next, previous or mute.
@@ -391,6 +561,9 @@ Examples:
 "google the weather in colombo" -> {"action":"web_search","query":"weather in colombo","site":"google"}
 "search youtube for flutter tutorials" -> {"action":"web_search","query":"flutter tutorials","site":"youtube"}
 "play shape of you on youtube" -> {"action":"youtube_play","query":"shape of you"}
+"go to youtube and open a mrbeast video" -> {"action":"youtube_play","query":"MrBeast"}
+"open mkbhd's latest video" -> {"action":"youtube_play","query":"MKBHD latest video"}
+"watch the new marvel trailer" -> {"action":"youtube_play","query":"new Marvel trailer"}
 "open chrome and play lofi girl" -> {"action":"youtube_play","query":"lofi girl","app":"chrome"}
 "pause the music" -> {"action":"media","key":"play_pause"}
 "next song" -> {"action":"media","key":"next"}
@@ -496,19 +669,39 @@ async fn classify_with(base: &str, model: &str, transcript: &str) -> Result<RawI
 pub async fn run(app: &AppHandle, transcript: &str) -> Result<String, String> {
     let transcript = clean_transcript(transcript);
     if transcript.is_empty() {
+        show_status(app, "none", "Didn't hear anything");
         return Ok("nothing said".to_string());
     }
     let started = Instant::now();
-    let raw = classify(app, &transcript).await?;
+    show_status(app, "thinking", "Understanding\u{2026}");
+    let raw = match classify(app, &transcript).await {
+        Ok(raw) => raw,
+        Err(e) => {
+            show_status(app, "failed", "Local AI isn't responding");
+            return Err(e);
+        }
+    };
     let agent_enabled = get_settings(app).voice_command_agent_enabled;
     let action = to_action(&raw, &transcript, agent_enabled);
+    match &action {
+        Action::None => show_status(app, "none", "Didn't catch a command"),
+        a => show_status(app, "running", &describe_running(a)),
+    }
+    let done_label = describe_done(&action);
     info!(
         "Voice command '{}' -> {:?} (understood in {:.2}s)",
         crate::utils::redact_text(&transcript),
         action,
         started.elapsed().as_secs_f32()
     );
+    let is_none = matches!(action, Action::None);
     let outcome = execute(app, action).await;
+    if !is_none {
+        match &outcome {
+            Ok(_) => show_status(app, "done", &done_label),
+            Err(_) => show_status(app, "failed", "Couldn't do that"),
+        }
+    }
     info!(
         "Voice command finished in {:.2}s: {:?}",
         started.elapsed().as_secs_f32(),
@@ -538,7 +731,7 @@ async fn execute(app: &AppHandle, action: Action) -> Result<String, String> {
         Action::Media(key) => press_media(app, key).map(|_| format!("media {key:?}")),
         Action::Volume(change) => change_volume(app, change).map(|_| format!("volume {change:?}")),
         Action::OpenFolder(name) => open_folder(app, &name),
-        Action::Agent(task) => launch_agent(&task),
+        Action::Agent(task) => crate::voice_agent::start(app, &task),
         Action::None => Ok("not a command".to_string()),
     }
 }
@@ -887,54 +1080,6 @@ fn change_volume(app: &AppHandle, change: VolumeChange) -> Result<(), String> {
     })
 }
 
-/// Windows Terminal treats `;` in its arguments as a command separator.
-pub fn wt_escape(arg: &str) -> String {
-    arg.replace(';', r"\;")
-}
-
-const AGENT_CONTEXT: &str = "The user dictated this request by voice through Saylo on Windows. \
-Do it for them. Use Claude in Chrome for anything on the web. \
-Before sending a message, posting, buying, booking, deleting or submitting anything, stop and ask the user to confirm.";
-
-fn claude_exe() -> PathBuf {
-    if let Ok(profile) = std::env::var("USERPROFILE") {
-        let p = PathBuf::from(profile).join(r".local\bin\claude.exe");
-        if p.exists() {
-            return p;
-        }
-    }
-    PathBuf::from("claude")
-}
-
-/// Arguments for `wt.exe` that open a new window running Claude Code on the
-/// task. Kept pure for testing.
-pub fn agent_wt_args(task: &str, claude: &str, working_dir: &str) -> Vec<String> {
-    vec![
-        "-w".into(),
-        "new".into(),
-        "--title".into(),
-        "Saylo agent".into(),
-        "-d".into(),
-        working_dir.into(),
-        claude.into(),
-        "--chrome".into(),
-        "--append-system-prompt".into(),
-        wt_escape(AGENT_CONTEXT),
-        wt_escape(task),
-    ]
-}
-
-fn launch_agent(task: &str) -> Result<String, String> {
-    let home = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into());
-    let claude = claude_exe();
-    let args = agent_wt_args(task, &claude.to_string_lossy(), &home);
-    std::process::Command::new("wt.exe")
-        .args(&args)
-        .spawn()
-        .map_err(|e| format!("Could not open Windows Terminal: {e}"))?;
-    Ok(format!("agent started: {task}"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1118,6 +1263,86 @@ mod tests {
     }
 
     #[test]
+    fn invented_youtube_links_become_play_the_top_video() {
+        // Real qwen2.5:3b outputs, 2026-11-18.
+        let r = raw(
+            r#"{"action":"open_url","url":"https://www.youtube.com/user/MrBeast600/videos","key":"open"}"#,
+        );
+        assert_eq!(
+            to_action(&r, "go to YouTube and open up MrBeast video", true),
+            Action::YoutubePlay {
+                query: "MrBeast".into(),
+                browser: None
+            }
+        );
+        let r = raw(
+            r#"{"action":"open_url","url":"https://www.youtube.com/watch?v=mrbeast","key":"youtube"}"#,
+        );
+        assert_eq!(
+            to_action(&r, "go to youtube and open mr beast video in chrome", true),
+            Action::YoutubePlay {
+                query: "mr beast".into(),
+                browser: Some(Browser::Chrome)
+            }
+        );
+        // The YouTube home page is still just opened.
+        let r = raw(r#"{"action":"open_url","url":"https://www.youtube.com"}"#);
+        assert_eq!(
+            to_action(&r, "go to youtube", true),
+            Action::OpenUrl {
+                url: "https://www.youtube.com/".into(),
+                browser: None
+            }
+        );
+    }
+
+    #[test]
+    fn video_queries_drop_filler_words() {
+        assert_eq!(
+            video_query_from("Go to YouTube and open up MrBeast video.").as_deref(),
+            Some("MrBeast")
+        );
+        assert_eq!(
+            video_query_from("watch the new Marvel trailer").as_deref(),
+            Some("new Marvel trailer")
+        );
+        assert_eq!(video_query_from("open youtube"), None);
+        assert!(is_youtube_deep_link("https://www.youtube.com/watch?v=abc"));
+        assert!(!is_youtube_deep_link("https://www.youtube.com/"));
+        assert!(!is_youtube_deep_link("https://github.com/x"));
+    }
+
+    #[test]
+    fn pill_labels_read_naturally() {
+        let open_yt = Action::OpenUrl {
+            url: "https://www.youtube.com/".into(),
+            browser: Some(Browser::Chrome),
+        };
+        assert_eq!(
+            describe_running(&open_yt),
+            "Opening YouTube in Chrome\u{2026}"
+        );
+        assert_eq!(describe_done(&open_yt), "Opened YouTube in Chrome");
+        let play = Action::YoutubePlay {
+            query: "lofi girl".into(),
+            browser: None,
+        };
+        assert_eq!(
+            describe_running(&play),
+            "Finding \u{201c}lofi girl\u{201d} on YouTube\u{2026}"
+        );
+        assert_eq!(
+            describe_done(&Action::OpenApp("notepad".into())),
+            "Opened Notepad"
+        );
+        assert_eq!(
+            describe_done(&Action::Volume(VolumeChange::By(-10))),
+            "Volume down"
+        );
+        assert_eq!(site_label("https://example.org/x"), "example.org");
+    }
+
+    #[test]
     fn a_site_named_as_an_app_opens_the_site() {
         let r = raw(r#"{"action":"open_app","app":"YouTube"}"#);
         assert_eq!(
@@ -1206,19 +1431,6 @@ mod tests {
     fn volume_turns_into_key_presses() {
         assert_eq!(volume_presses(VolumeChange::By(-10)), (false, -5));
         assert_eq!(volume_presses(VolumeChange::Set(40)), (true, 20));
-    }
-
-    #[test]
-    fn agent_command_line_escapes_semicolons_for_windows_terminal() {
-        assert_eq!(wt_escape("a; b"), r"a\; b");
-        let args = agent_wt_args("find flights; cheapest first", "claude", r"C:\Users\pasi");
-        assert_eq!(args[0..4], ["-w", "new", "--title", "Saylo agent"]);
-        assert!(args.contains(&"--chrome".to_string()));
-        assert_eq!(args.last().unwrap(), r"find flights\; cheapest first");
-        assert!(
-            !args.iter().any(|a| a.contains("dangerously")),
-            "the agent must never skip permission prompts"
-        );
     }
 
     #[test]

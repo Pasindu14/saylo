@@ -83,7 +83,7 @@ export const SnippetsSettings: React.FC = () => {
         <button
           type="button"
           onClick={add}
-          className="inline-flex items-center gap-1.5 rounded-full bg-logo-primary px-4 py-2 text-[14px] font-medium text-white transition-transform hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-full bg-logo-primary px-4 py-2 text-[14px] font-medium text-on-accent transition-transform hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
         >
           <Plus width={16} height={16} strokeWidth={2.25} />
           {t("snippets.add")}

@@ -174,6 +174,7 @@ const settingUpdaters: {
     commands.changeVoiceCommandAgentEnabledSetting(value as boolean),
   wake_word_enabled: (value) =>
     commands.changeWakeWordEnabledSetting(value as boolean),
+  accent_color: (value) => commands.changeAccentColorSetting(value as string),
   post_process_selected_prompt_id: (value) =>
     commands.setPostProcessSelectedPrompt(value as string),
   mute_while_recording: (value) =>

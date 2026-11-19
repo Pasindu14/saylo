@@ -30,6 +30,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FileDropOverlay } from "./components/FileDropOverlay";
 import { Sidebar, SidebarSection, SECTIONS_CONFIG } from "./components/Sidebar";
 import HomePage from "./components/home/HomePage";
+import { applyAccent } from "./lib/utils/accent";
 import { WhatsNewGate } from "./components/whats-new";
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
@@ -89,6 +90,10 @@ function App() {
   const [currentSection, setCurrentSection] = useState<SidebarSection>("home");
   const showHistory = useCallback(() => setCurrentSection("history"), []);
   const { settings, updateSetting } = useSettings();
+  // Saylo accent color follows the saved setting (and live edits).
+  useEffect(() => {
+    applyAccent(settings?.accent_color);
+  }, [settings?.accent_color]);
   const direction = getLanguageDirection(i18n.language);
   const refreshAudioDevices = useSettingsStore(
     (state) => state.refreshAudioDevices,

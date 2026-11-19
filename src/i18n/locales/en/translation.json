@@ -931,8 +931,26 @@
       "title": "Wake word",
       "description": "Runs on this PC. The mic stays on while listening, and Windows shows the mic icon.",
       "toggle": {
-        "label": "Say \"Hey Saylo\" to start",
-        "description": "Saylo listens for \"Hey Saylo\", then records until you stop talking and types what you said. No key needed."
+        "label": "Start with a wake word",
+        "description": "Say the wake word (for example \"Hey Jarvis\"), then speak. Saylo records until you stop talking and types what you said. No key needed."
+      }
+    },
+    "appearance": {
+      "title": "Appearance",
+      "accent": {
+        "label": "Accent color",
+        "description": "Used for buttons, highlights and the recording pill. Text on it adjusts automatically.",
+        "custom": "Custom color",
+        "presets": {
+          "orange": "Orange",
+          "white": "White",
+          "green": "Green",
+          "blue": "Blue",
+          "purple": "Purple",
+          "pink": "Pink",
+          "yellow": "Yellow",
+          "red": "Red"
+        }
       }
     }
   },
@@ -1018,7 +1036,9 @@
   "overlay": {
     "transcribing": "Transcribing...",
     "processing": "Processing...",
-    "loadingModel": "Loading model..."
+    "loadingModel": "Loading model...",
+    "commandTag": "C",
+    "commandTitle": "Command mode"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} may be blocking 1 shortcut",

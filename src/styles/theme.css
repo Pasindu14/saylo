@@ -23,6 +23,11 @@
   --dark-color-shell: #1d1c1b;
   --dark-color-logo-primary: #ff4d00;
 
+  /* Text/icons drawn on top of an accent fill. src/lib/utils/accent.ts
+     overrides these (and the logo-primary pair) for the user's accent. */
+  --light-color-on-accent: #ffffff;
+  --dark-color-on-accent: #ffffff;
+
   /* Status colors. Each has a -wash tint below. */
   --light-color-warning: #d97706;
   --light-color-error: #dc2626;
@@ -129,7 +134,8 @@
   );
 
   /* Tokens that do not change between light and dark */
-  --color-background-ui: #ff4d00;
+  /* Follows the user accent (logo-primary), per theme. */
+  --color-background-ui: var(--color-logo-primary);
   --color-mid-gray: #808080;
 
   /* Active palette — defaults to light, follows the OS via the media query
@@ -138,6 +144,7 @@
   --color-background: var(--light-color-background);
   --color-shell: var(--light-color-shell);
   --color-logo-primary: var(--light-color-logo-primary);
+  --color-on-accent: var(--light-color-on-accent);
   --color-warning: var(--light-color-warning);
   --color-error: var(--light-color-error);
   --color-moss: var(--light-color-moss);
@@ -177,6 +184,7 @@
     --color-background: var(--dark-color-background);
     --color-shell: var(--dark-color-shell);
     --color-logo-primary: var(--dark-color-logo-primary);
+    --color-on-accent: var(--dark-color-on-accent);
     --color-warning: var(--dark-color-warning);
     --color-error: var(--dark-color-error);
     --color-moss: var(--dark-color-moss);
@@ -211,6 +219,7 @@
   --color-background: var(--light-color-background);
   --color-shell: var(--light-color-shell);
   --color-logo-primary: var(--light-color-logo-primary);
+  --color-on-accent: var(--light-color-on-accent);
   --color-warning: var(--light-color-warning);
   --color-error: var(--light-color-error);
   --color-moss: var(--light-color-moss);
@@ -234,6 +243,7 @@
   --color-background: var(--dark-color-background);
   --color-shell: var(--dark-color-shell);
   --color-logo-primary: var(--dark-color-logo-primary);
+  --color-on-accent: var(--dark-color-on-accent);
   --color-warning: var(--dark-color-warning);
   --color-error: var(--dark-color-error);
   --color-moss: var(--dark-color-moss);

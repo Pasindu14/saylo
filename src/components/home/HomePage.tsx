@@ -162,7 +162,7 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       <h1 className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-[30px] font-medium leading-tight tracking-[-0.01em] text-text">
         <span>{t("home.greeting")}</span>
         {shortcutLabel && (
-          <kbd className="rounded-[9px] border-[1.5px] border-text/85 bg-logo-primary px-2.5 py-[1px] font-ui text-[28px] font-medium text-white shadow-[0_1px_0_rgb(26_26_26/0.85)]">
+          <kbd className="rounded-[9px] border-[1.5px] border-text/85 bg-logo-primary px-2.5 py-[1px] font-ui text-[28px] font-medium text-on-accent shadow-[0_1px_0_rgb(26_26_26/0.85)]">
             {shortcutLabel}
           </kbd>
         )}
@@ -174,7 +174,7 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <section className="relative mb-10 overflow-hidden rounded-[22px] bg-[#0b0b0b] px-8 py-7 text-white">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -end-24 -top-24 h-[340px] w-[440px] rounded-full bg-[radial-gradient(closest-side,rgb(255_77_0/0.55),rgb(255_122_26/0.18)_55%,transparent)] blur-2xl"
+              className="pointer-events-none absolute -end-24 -top-24 h-[340px] w-[440px] rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--dark-color-logo-primary)_55%,transparent),color-mix(in_srgb,var(--dark-color-logo-primary)_18%,transparent)_55%,transparent)] blur-2xl"
             />
             <div
               aria-hidden="true"

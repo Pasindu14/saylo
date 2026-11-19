@@ -53,8 +53,11 @@ tauri_panel! {
 // and the screen-edge offsets below shrink by it, so the pill itself stays put.
 const OVERLAY_GLOW: f64 = 14.0;
 
-const OVERLAY_WIDTH: f64 = 266.0 + 2.0 * OVERLAY_GLOW;
-const OVERLAY_HEIGHT: f64 = 50.0 + 2.0 * OVERLAY_GLOW;
+// Saylo: wide and tall enough for a voice-command status that wraps to two
+// lines ("Message typed in WhatsApp, press Send."); --ov-status-max-w in
+// RecordingOverlay.css must stay within it.
+const OVERLAY_WIDTH: f64 = 340.0 + 2.0 * OVERLAY_GLOW;
+const OVERLAY_HEIGHT: f64 = 72.0 + 2.0 * OVERLAY_GLOW;
 
 // Actual is 394x118, just a little extra
 const OVERLAY_STREAM_WIDTH: f64 = 400.0 + 2.0 * OVERLAY_GLOW;
@@ -786,6 +789,11 @@ static OVERLAY_SESSION_LIVE: AtomicBool = AtomicBool::new(false);
 
 /// Hides the recording overlay window with fade-out animation
 pub fn hide_recording_overlay(app_handle: &AppHandle) {
+    // Saylo: while the Claude agent works, the pill stays on its progress
+    // instead of hiding (it hides itself when the task ends).
+    if crate::voice_agent::keep_pill(app_handle) {
+        return;
+    }
     OVERLAY_SESSION_SHOWING.store(false, Ordering::SeqCst);
     OVERLAY_SESSION_LIVE.store(false, Ordering::SeqCst);
     // Always hide the overlay regardless of settings - if setting was changed while recording,
@@ -936,7 +944,7 @@ mod tests {
                 OVERLAY_HEIGHT,
                 OverlayPosition::Bottom,
             ),
-            (3620, 2004, 441, 117)
+            (3564, 1971, 552, 150)
         );
         assert_eq!(
             windows_overlay_bounds(
@@ -948,7 +956,7 @@ mod tests {
                 OVERLAY_HEIGHT,
                 OverlayPosition::Top,
             ),
-            (3620, 0, 441, 117)
+            (3564, 0, 552, 150)
         );
     }
 

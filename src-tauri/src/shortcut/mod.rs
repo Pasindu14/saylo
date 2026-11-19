@@ -1196,6 +1196,20 @@ pub fn change_snippets_setting(
     Ok(())
 }
 
+/// Saylo accent color. Saved, then broadcast so the overlay window recolors
+/// live (the main window already holds the new value).
+#[tauri::command]
+#[specta::specta]
+pub fn change_accent_color_setting(app: AppHandle, color: String) -> Result<(), String> {
+    let color = settings::normalize_hex_color(&color)
+        .ok_or_else(|| format!("'{color}' is not a #rrggbb color"))?;
+    let mut settings = settings::get_settings(&app);
+    settings.accent_color = color.clone();
+    settings::write_settings(&app, settings);
+    let _ = app.emit("accent-changed", color);
+    Ok(())
+}
+
 /// Turn the "Hey Saylo" wake word on or off; starts/stops the listener.
 #[tauri::command]
 #[specta::specta]

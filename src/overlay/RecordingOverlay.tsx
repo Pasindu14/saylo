@@ -15,6 +15,7 @@ import i18n, { syncLanguageFromSettings } from "@/i18n";
 import { noticeDisplay } from "@/lib/notices";
 import type { ModelStateEvent } from "@/lib/types/events";
 import { getLanguageDirection } from "@/lib/utils/rtl";
+import { WaveLine } from "./WaveLine";
 
 type OverlayState =
   | "recording"
@@ -27,33 +28,14 @@ type OverlayState =
 const isNoticeState = (state: OverlayState) =>
   state === "notice" || state === "live_notice";
 
-// Number of reactive bars in the waveform (the simple, smoothed style shared by
-// every overlay form). Mic levels arrive as 16 FFT buckets.
+// Mic levels arrive as 16 FFT buckets; the wave line reads a weighted sample of
+// them. Speech energy sits in the low buckets, so they are picked twice.
 const WAVE_BARS = 13;
-
-// Flow Bar shape: bars bulge toward the centre, and the idle wave ripples
-// outward from it. Offsets mirror around the middle (0..4, then -5..-1), so the
-// two halves get matching stagger; negative delays start mid-cycle.
-const WAVE_HALF = Math.ceil(WAVE_BARS / 2);
-const WAVE_OFFSETS = Array.from({ length: WAVE_BARS }, (_, i) =>
-  i < WAVE_HALF ? i : i - WAVE_BARS,
-);
 const WAVE_CENTRE = (WAVE_BARS - 1) / 2;
-// Gaussian envelope: the centre bar can grow to full height while the outer
-// bars stay near their minimum, so the tails read as dots.
-const WAVE_BULGE = Array.from({ length: WAVE_BARS }, (_, i) => {
-  const fromCentre = Math.abs(i - WAVE_CENTRE) / WAVE_CENTRE;
-  return Math.exp(-(fromCentre * fromCentre) / (2 * 0.32 * 0.32));
-});
-// Speech energy sits in the low FFT buckets, so feed those to the middle bars
-// and higher buckets outward. The right side reads one bucket up so the wave
-// isn't a perfect mirror.
 const WAVE_BUCKETS = Array.from({ length: WAVE_BARS }, (_, i) => {
   const dist = Math.round(Math.abs(i - WAVE_CENTRE));
   return Math.min(15, dist * 2 + (i > WAVE_CENTRE ? 1 : 0));
 });
-const WAVE_MIN_PX = 3; // equals the bar width, so a quiet bar is a round dot
-const WAVE_MAX_PX = 20;
 
 // Only call out a model load in the Live preview once it has run this long.
 // Warm loads finish in well under this (~0.2s on Apple Silicon, ~1.5s on a
@@ -66,6 +48,14 @@ const OVERLAY_FADE_MS = 300;
 
 // 13px padding on each side, the 16px badge and its 7px gap.
 const NOTICE_PILL_CHROME = 49;
+
+/** Live status of a Saylo voice command, sent by voice_commands.rs. */
+interface CommandStatus {
+  phase: "thinking" | "running" | "done" | "failed" | "none";
+  label: string;
+  /** The Claude agent (voice_agent.rs) is working: stop means stop it. */
+  agent?: boolean;
+}
 
 const RecordingOverlay: React.FC = () => {
   const { t } = useTranslation();
@@ -105,6 +95,12 @@ const RecordingOverlay: React.FC = () => {
   const [overflowing, setOverflowing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [noticeWidth, setNoticeWidth] = useState<number>();
+  // Saylo voice commands: this take is a command (Ctrl + Caps Lock), and what
+  // the command is doing right now.
+  const [commandMode, setCommandMode] = useState(false);
+  const [commandStatus, setCommandStatus] = useState<CommandStatus | null>(
+    null,
+  );
   const noticeProbeRef = useRef<HTMLSpanElement>(null);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
@@ -131,6 +127,7 @@ const RecordingOverlay: React.FC = () => {
         // recording-ready while the awaits below are in flight; resetting after
         // them would overwrite that event and leave the overlay stuck arming.
         if (overlayState === "recording" || overlayState === "streaming") {
+          setCommandStatus(null);
           setCaptureReady(false);
           smoothedLevelsRef.current = Array(16).fill(0);
           setLevels(Array(WAVE_BARS).fill(0));
@@ -170,8 +167,22 @@ const RecordingOverlay: React.FC = () => {
         fadeTimerRef.current = setTimeout(() => {
           setNotice(null);
           setStreamText({ committed: "", tentative: "" });
+          setCommandStatus(null);
         }, OVERLAY_FADE_MS);
       });
+
+      const unlistenCommandMode = await listen<boolean>(
+        "command-mode",
+        (event) => {
+          setCommandMode(event.payload);
+          setCommandStatus(null);
+        },
+      );
+
+      const unlistenCommandStatus = await listen<CommandStatus>(
+        "command-status",
+        (event) => setCommandStatus(event.payload),
+      );
 
       const unlistenReady = await listen("recording-ready", () => {
         setElapsed(0);
@@ -180,11 +191,12 @@ const RecordingOverlay: React.FC = () => {
 
       const unlistenLevel = await listen<number[]>("mic-level", (event) => {
         const newLevels = event.payload as number[];
-        // Exponential smoothing across the 16 buckets, then take the first N
-        // bars for the shared waveform.
+        // Light smoothing across the 16 buckets: just enough to take the edge
+        // off FFT jitter. WaveLine eases again per frame, so a heavier blend
+        // here made the wave trail the voice.
         const smoothed = smoothedLevelsRef.current.map((prev, i) => {
           const target = newLevels[i] || 0;
-          return prev * 0.7 + target * 0.3;
+          return prev * 0.3 + target * 0.7;
         });
         smoothedLevelsRef.current = smoothed;
         setLevels(WAVE_BUCKETS.map((bucket) => smoothed[bucket]));
@@ -231,6 +243,8 @@ const RecordingOverlay: React.FC = () => {
         unlistenNotice();
         unlistenShow();
         unlistenHide();
+        unlistenCommandMode();
+        unlistenCommandStatus();
         unlistenReady();
         unlistenLevel();
         unlistenStream();
@@ -304,28 +318,7 @@ const RecordingOverlay: React.FC = () => {
     : t("overlay.transcribing");
 
   // ---- Shared building blocks (one visual language for every overlay form) ----
-  const waveform = (
-    <div className={`swave ${captureReady ? "ready" : "arming"}`}>
-      {levels.map((v, i) => (
-        <i
-          key={i}
-          style={{
-            height: `${Math.max(
-              WAVE_MIN_PX,
-              Math.min(
-                WAVE_MAX_PX,
-                WAVE_MIN_PX +
-                  Math.pow(v, 0.7) *
-                    (WAVE_MAX_PX - WAVE_MIN_PX) *
-                    WAVE_BULGE[i],
-              ),
-            )}px`,
-            animationDelay: `${0.1 * WAVE_OFFSETS[i]}s`,
-          }}
-        />
-      ))}
-    </div>
-  );
+  const waveform = <WaveLine levels={levels} ready={captureReady} />;
 
   const cancelBtn = (
     <button
@@ -333,7 +326,7 @@ const RecordingOverlay: React.FC = () => {
       aria-label="cancel"
       onClick={() => commands.cancelOperation()}
     >
-      {/* Rounded square "stop" glyph inside a glowing ring. */}
+      {/* Rounded square "stop" glyph in a quiet round button. */}
       <span className="sx-glyph" aria-hidden="true" />
     </button>
   );
@@ -343,7 +336,14 @@ const RecordingOverlay: React.FC = () => {
   // Live morph is a pure width change.
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase">
-      <div className="sbase-main">{waveform}</div>
+      <div className="sbase-main">
+        {commandMode && (
+          <span className="scmd-tag" title={t("overlay.commandTitle")}>
+            {t("overlay.commandTag")}
+          </span>
+        )}
+        {waveform}
+      </div>
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && cancelBtn}
@@ -455,12 +455,50 @@ const RecordingOverlay: React.FC = () => {
     );
   }
 
+  // Saylo voice command progress: spinner while it thinks/acts, then a check
+  // or cross with what happened. Replaces the generic "Processing..." row.
+  const commandRow = (status: CommandStatus) => {
+    const busy = status.phase === "thinking" || status.phase === "running";
+    return (
+      <div className={`sbase scmd scmd-${status.phase}`}>
+        <div className="sbase-main">
+          {busy ? (
+            <span className="sspinner" />
+          ) : (
+            <span className="scmd-icon" aria-hidden="true">
+              {status.phase === "done" ? "\u2713" : "\u2715"}
+            </span>
+          )}
+          <span className="swork-label" title={status.label}>
+            {status.label}
+          </span>
+        </div>
+        <div className="sbase-r">
+          {busy &&
+            (status.agent ? (
+              <button
+                className="sx"
+                aria-label="stop Claude"
+                onClick={() => commands.cancelVoiceAgent()}
+              >
+                <span className="sx-glyph" aria-hidden="true" />
+              </button>
+            ) : (
+              cancelBtn
+            ))}
+        </div>
+      </div>
+    );
+  };
+
   // ---- Minimal overlay: exactly one row at a time — waveform (recording), or a
   // spinner + label (transcribing / processing). Never both. The pill animates its
   // width between them; the cancel button is in both rows so it stays put.
   const working = state === "transcribing" || state === "processing";
   const workLabel =
     state === "processing" ? t("overlay.processing") : transcribingLabel;
+  // Just listening: the tiny pill, whose stop button appears on hover.
+  const listening = !shownNotice && !commandStatus && !working;
 
   return (
     <div
@@ -469,15 +507,19 @@ const RecordingOverlay: React.FC = () => {
     >
       {noticeProbe}
       <div
-        className={`scard compact ${working && isVisible ? "cworking" : ""} ${noticeClass}`}
+        className={`scard compact ${working && isVisible ? "cworking" : ""} ${
+          commandStatus ? "cstatus" : commandMode && !working ? "ccommand" : ""
+        } ${listening ? "clisten" : ""} ${noticeClass}`}
         style={shownNotice ? { width: noticeWidth } : undefined}
         onClick={dismissNotice}
       >
         {shownNotice
           ? noticeRow
-          : working
-            ? workingRow(workLabel, true)
-            : listeningRow(false, true)}
+          : commandStatus
+            ? commandRow(commandStatus)
+            : working
+              ? workingRow(workLabel, true)
+              : listeningRow(false, true)}
       </div>
     </div>
   );

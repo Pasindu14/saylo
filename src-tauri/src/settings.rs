@@ -519,6 +519,9 @@ pub struct AppSettings {
     /// `<wake_word_dir>\hey_saylo\models\hey_saylo.onnx`.
     #[serde(default)]
     pub wake_word_model: String,
+    /// Saylo accent color (#rrggbb) for buttons, highlights and the pill.
+    #[serde(default = "default_accent_color")]
+    pub accent_color: String,
     #[serde(default = "default_post_process_provider_id")]
     pub post_process_provider_id: String,
     #[serde(default = "default_post_process_providers")]
@@ -750,6 +753,31 @@ fn default_true() -> bool {
 
 /// Picked from the "Hey Saylo" model's sweep: the lowest threshold that keeps
 /// false triggers under 0.5 per hour on the openWakeWord validation stream.
+pub const DEFAULT_ACCENT_COLOR: &str = "#ff4d00";
+
+fn default_accent_color() -> String {
+    DEFAULT_ACCENT_COLOR.to_string()
+}
+
+/// `#rgb`/`#rrggbb` (any case) -> lowercase `#rrggbb`; anything else -> None.
+pub fn normalize_hex_color(raw: &str) -> Option<String> {
+    let hex = raw.trim().strip_prefix('#')?;
+    if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    match hex.len() {
+        6 => Some(format!("#{}", hex.to_ascii_lowercase())),
+        3 => Some(format!(
+            "#{}",
+            hex.chars()
+                .flat_map(|c| [c, c])
+                .collect::<String>()
+                .to_ascii_lowercase()
+        )),
+        _ => None,
+    }
+}
+
 fn default_wake_word_threshold() -> f32 {
     0.5
 }
@@ -1148,6 +1176,7 @@ pub fn get_default_settings() -> AppSettings {
         wake_word_threshold: default_wake_word_threshold(),
         wake_word_dir: String::new(),
         wake_word_model: String::new(),
+        accent_color: default_accent_color(),
         post_process_provider_id: default_post_process_provider_id(),
         post_process_providers: default_post_process_providers(),
         post_process_api_keys: default_post_process_api_keys(),
@@ -2102,6 +2131,18 @@ mod tests {
             settings.shortcut_activation,
             ShortcutActivation::HoldOrToggle
         );
+    }
+
+    #[test]
+    fn accent_colors_are_normalized_or_rejected() {
+        assert_eq!(normalize_hex_color("#FF4D00").as_deref(), Some("#ff4d00"));
+        assert_eq!(normalize_hex_color(" #fff ").as_deref(), Some("#ffffff"));
+        assert_eq!(normalize_hex_color("#1aB"), Some("#11aabb".to_string()));
+        assert_eq!(normalize_hex_color("ff4d00"), None);
+        assert_eq!(normalize_hex_color("#ff4d0"), None);
+        assert_eq!(normalize_hex_color("#gggggg"), None);
+        assert_eq!(normalize_hex_color("red"), None);
+        assert_eq!(get_default_settings().accent_color, DEFAULT_ACCENT_COLOR);
     }
 
     /// Saylo: a fresh install uses Wispr-style hold-or-double-tap (on Caps Lock).

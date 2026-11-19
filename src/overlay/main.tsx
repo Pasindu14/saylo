@@ -7,7 +7,8 @@ import {
   getStoredTheme,
   syncThemeFromSettings,
 } from "@/lib/utils/theme";
-import type { Theme } from "@/bindings";
+import { commands, type Theme } from "@/bindings";
+import { applyAccent, getStoredAccent } from "@/lib/utils/accent";
 import "@/i18n";
 // Saylo typeface (Jost, OFL), bundled so the overlay never waits on a network font.
 import "@fontsource-variable/jost";
@@ -20,6 +21,15 @@ import "@fontsource-variable/jost/wght-italic.css";
 applyTheme(getStoredTheme());
 syncThemeFromSettings();
 listen<Theme>("theme-changed", (event) => applyTheme(event.payload));
+
+// Saylo accent: last-known color first, then the saved setting, then live
+// changes broadcast by `change_accent_color_setting`.
+applyAccent(getStoredAccent());
+commands
+  .getAppSettings()
+  .then((r) => r.status === "ok" && applyAccent(r.data.accent_color))
+  .catch(() => {});
+listen<string>("accent-changed", (event) => applyAccent(event.payload));
 
 // The overlay floats over other apps, so a stray right-click must not open the
 // webview's default menu (Reload, Save as, Print, ...). Kept in dev for Inspect.

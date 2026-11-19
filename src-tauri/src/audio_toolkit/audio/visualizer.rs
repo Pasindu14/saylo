@@ -92,8 +92,12 @@ impl AudioVisualiser {
             return None;
         }
 
-        // Take the required window of samples
-        let window_samples = &self.buffer[..self.window_size];
+        // Analyse the newest window. Windows overlap (the tail is kept below),
+        // so every capture chunk yields fresh levels: ~33 Hz at 30 ms chunks,
+        // where clearing the buffer waited for two chunks (~17 Hz) and made the
+        // overlay waveform lag the voice.
+        let start = self.buffer.len() - self.window_size;
+        let window_samples = &self.buffer[start..];
 
         // Remove DC component
         let mean = window_samples.iter().sum::<f32>() / self.window_size as f32;
@@ -148,8 +152,8 @@ impl AudioVisualiser {
             buckets[i] = buckets[i] * 0.7 + buckets[i - 1] * 0.15 + buckets[i + 1] * 0.15;
         }
 
-        // Clear processed samples from buffer
-        self.buffer.clear();
+        // Keep only the newest window for the next overlap.
+        self.buffer.drain(..start);
 
         Some(buckets)
     }
@@ -158,5 +162,24 @@ impl AudioVisualiser {
         self.buffer.clear();
         // Reset noise floor to initial values
         self.noise_floor.fill(-40.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_chunk_after_the_first_window_yields_levels() {
+        let mut v = AudioVisualiser::new(16_000, 512, 16, 400.0, 4000.0);
+        let chunk: Vec<f32> = (0..480).map(|i| (i as f32 * 0.2).sin() * 0.3).collect();
+        // 480 samples is short of one 512 window.
+        assert!(v.feed(&chunk).is_none());
+        // From then on each 30 ms chunk gives fresh levels.
+        for _ in 0..5 {
+            assert!(v.feed(&chunk).is_some());
+        }
+        // The buffer never grows past one window.
+        assert_eq!(v.buffer.len(), 512);
     }
 }

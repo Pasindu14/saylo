@@ -6,6 +6,7 @@ import App from "./App";
 import "@fontsource-variable/jost";
 import "@fontsource-variable/jost/wght-italic.css";
 import { installCompatShims } from "./lib/compat";
+import { applyAccent, getStoredAccent } from "./lib/utils/accent";
 import {
   applyTheme,
   getStoredTheme,
@@ -13,6 +14,8 @@ import {
 } from "./lib/utils/theme";
 
 installCompatShims();
+// Saylo accent: last-known color before render, so there is no orange flash.
+applyAccent(getStoredAccent());
 
 // Set platform before render so CSS can scope per-platform (e.g. scrollbar styles)
 document.documentElement.dataset.platform = platform();
