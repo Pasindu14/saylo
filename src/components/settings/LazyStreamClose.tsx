@@ -14,12 +14,15 @@ export const LazyStreamClose: React.FC<LazyStreamCloseProps> = React.memo(
     const { getSetting, updateSetting, isUpdating } = useSettings();
 
     const enabled = getSetting("lazy_stream_close") ?? false;
+    // An always-on mic never closes, so there is nothing to keep open.
+    const alwaysOn = getSetting("always_on_microphone") ?? false;
 
     return (
       <ToggleSwitch
         checked={enabled}
         onChange={(enabled) => updateSetting("lazy_stream_close", enabled)}
         isUpdating={isUpdating("lazy_stream_close")}
+        disabled={alwaysOn}
         label={t("settings.advanced.lazyStreamClose.label")}
         description={t("settings.advanced.lazyStreamClose.description")}
         descriptionMode={descriptionMode}

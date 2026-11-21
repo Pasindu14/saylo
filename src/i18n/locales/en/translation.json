@@ -487,7 +487,7 @@
       },
       "lazyStreamClose": {
         "label": "Keep Mic Open Between Transcriptions",
-        "description": "Keeps the microphone stream open for 30 seconds after recording stops, reducing latency for back-to-back transcriptions. May degrade Bluetooth audio quality while active."
+        "description": "Keeps the microphone open for 30 seconds after recording stops, so back-to-back dictations start instantly. Has no effect with Always-On Microphone. May degrade Bluetooth audio quality while active."
       },
       "airpodsMode": {
         "label": "AirPods Mode",
@@ -806,7 +806,7 @@
       },
       "alwaysOnMicrophone": {
         "label": "Always-On Microphone",
-        "description": "Keep microphone active for faster response"
+        "description": "Keeps the microphone open all the time, so dictation starts instantly with no grey warm-up line. Windows shows the microphone in use while Saylo runs."
       },
       "clamshellMicrophone": {
         "title": "Clamshell Microphone",

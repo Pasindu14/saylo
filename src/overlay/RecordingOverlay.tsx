@@ -134,19 +134,26 @@ const RecordingOverlay: React.FC = () => {
           setStreamText({ committed: "", tentative: "" });
         }
 
-        await syncLanguageFromSettings();
+        // Render first, sync after. Both reads are sync commands that queue on
+        // the main thread, which is busy starting the recording right now:
+        // awaiting them here kept the window shown but empty before the pill
+        // drew. Language and placement rarely change, so last session's
+        // values are right almost always and get corrected a moment later.
+        void syncLanguageFromSettings();
         // The Live panel flows downward from a top overlay and upward from a
         // bottom one; read the placement so the layout can flip to match.
-        try {
-          const settings = await commands.getAppSettings();
-          if (settings.status === "ok") {
-            setPosition(
-              settings.data.overlay_position === "top" ? "top" : "bottom",
-            );
-          }
-        } catch {
-          // Keep the previous/default placement if settings can't be read.
-        }
+        commands
+          .getAppSettings()
+          .then((settings) => {
+            if (settings.status === "ok") {
+              setPosition(
+                settings.data.overlay_position === "top" ? "top" : "bottom",
+              );
+            }
+          })
+          .catch(() => {
+            // Keep the previous/default placement if settings can't be read.
+          });
         setState(overlayState);
         if (overlayState === "streaming") {
           setPhase("listening");
