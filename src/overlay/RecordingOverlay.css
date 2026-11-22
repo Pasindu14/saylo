@@ -37,6 +37,13 @@
      window edge. overlay.rs adds 2 × this to the window size and pulls the
      screen-edge offset in by the same amount, so the pill doesn't move. */
   --ov-glow: 14px;
+
+  /* Motion. Strong curves: the built-in keywords are too weak to feel crisp.
+     ease-out for things entering/leaving, ease-in-out for on-screen morphs,
+     drawer for the Live panel opening like a sheet. */
+  --ov-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ov-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ov-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 /* ============================================================
    Unified overlay stage — one fixed, transparent container shared by the compact
@@ -62,13 +69,15 @@
 }
 
 /* Compact pill: fade the whole container in/out (the pill itself never pops or
-   morphs). */
+   morphs). Asymmetric: it answers a hotkey pressed many times a day, so the
+   "listening" signal snaps in and only the exit takes its time. */
 .ov-fade {
   opacity: 0;
-  transition: opacity 200ms ease-out;
+  transition: opacity 200ms var(--ov-ease-out);
 }
 .ov-fade.show {
   opacity: 1;
+  transition-duration: 100ms;
 }
 
 /* Top placement, Live panel: stack the control pill above the text region so the
@@ -128,10 +137,12 @@
   /* pop-in plays on mount; morph (width/radius) is a transition. No
      will-change: a promoted layer is rasterized as a bitmap and goes soft or
      jaggy on curved edges. */
-  animation: scard-pop 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: scard-pop 200ms var(--ov-ease-out);
+  /* Live panel opens like a sheet; width and the text rows share one curve
+     and duration so the card grows as a single shape. */
   transition:
-    width 460ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 460ms cubic-bezier(0.22, 1, 0.36, 1);
+    width 400ms var(--ov-ease-drawer),
+    border-radius 400ms var(--ov-ease-drawer);
 }
 /* Content sits above the card background. */
 .scard > * {
@@ -153,8 +164,8 @@
   opacity: 0;
   transform: scale(0.96);
   transition:
-    opacity 240ms ease,
-    transform 300ms ease;
+    opacity 150ms var(--ov-ease-out),
+    transform 150ms var(--ov-ease-out);
 }
 .scard.open {
   width: var(--ov-open-w);
@@ -177,6 +188,9 @@
   animation: none;
   width: var(--pill-w);
   border-radius: 24px;
+  /* State changes (recording -> working, notice, status) are the system
+     responding: keep them under 300ms. One radius for every compact form. */
+  transition: width 250ms var(--ov-ease-in-out);
 }
 .scard.compact .sbase {
   height: 44px;
@@ -188,9 +202,6 @@
 /* Notice: badge and title, in the pill and the Live panel. */
 .scard.cnotice {
   cursor: pointer;
-}
-.scard.cnotice:not(.open) {
-  border-radius: 22.5px;
 }
 .scard.level-error {
   --notice: var(--color-error);
@@ -239,8 +250,8 @@
   grid-template-rows: 0fr;
   opacity: 0;
   transition:
-    grid-template-rows 440ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 260ms ease;
+    grid-template-rows 400ms var(--ov-ease-drawer),
+    opacity 200ms var(--ov-ease-out);
 }
 .scard.open .stext {
   grid-template-rows: 1fr;
@@ -329,45 +340,13 @@
   gap: 10px;
   justify-self: end;
 }
-/* Flow Bar has no status dot: keep its grid slot so the waveform stays
-   centred, but never draw it. */
-.sdot {
-  visibility: hidden;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex: none;
-  box-sizing: border-box;
-  transition:
-    background-color 180ms ease,
-    opacity 180ms ease;
-}
-.sdot.ready {
-  background: var(--s-accent);
-  opacity: 1;
-  animation: sdot-pulse 1.9s infinite;
-}
-/* A quiet neutral dot while the host has not delivered its first sample yet. */
-.sdot.arming {
-  background: var(--s-muted);
-  opacity: 0.45;
-  animation: none;
-}
-@keyframes sdot-pulse {
-  0% {
-    box-shadow: 0 0 0 0 var(--s-accent-soft);
-  }
-  70% {
-    box-shadow: 0 0 0 7px transparent;
-  }
-}
 .stimer {
   font-size: 12px;
   color: var(--s-faint);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   opacity: 0;
-  transition: opacity 240ms ease 80ms;
+  transition: opacity 200ms var(--ov-ease-out) 80ms;
 }
 .scard.open .stimer {
   opacity: 1;
@@ -404,11 +383,15 @@
   }
 }
 
-/* Listening pill: just the wave. The stop button slides in on hover (release
-   Caps Lock or press Esc works too). */
+/* Listening pill: just the wave. The stop button fades in on hover (release
+   Caps Lock or press Esc works too). The pill grows 38px (19px each side, it's
+   centred) and the wave shifts left with a transform -- not padding -- so the
+   move is composite-only and lands in sync with the width. */
 .scard.clisten .sbase {
   padding: 0 18px;
-  transition: padding 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.scard.clisten .sbase-main {
+  transition: transform 250ms var(--ov-ease-in-out);
 }
 .scard.clisten .sbase-r {
   position: absolute;
@@ -417,18 +400,23 @@
   transform: translateY(-50%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 180ms ease;
+  transition: opacity 180ms var(--ov-ease-out);
 }
-.scard.compact.clisten:hover {
-  width: calc(var(--pill-w) + 38px);
-}
-.scard.clisten:hover .sbase {
-  padding-right: 48px;
-}
-.scard.clisten:hover .sbase-r {
-  opacity: 1;
-  pointer-events: auto;
-  transition-delay: 120ms;
+/* Gated so a tap on a touchscreen laptop doesn't fire a sticky hover. */
+@media (hover: hover) and (pointer: fine) {
+  .scard.compact.clisten:hover {
+    width: calc(var(--pill-w) + 38px);
+  }
+  /* Recentre the wave in the space left of the stop button (same spot the
+     old padding-right: 48px gave). */
+  .scard.clisten:hover .sbase-main {
+    transform: translateX(-16px);
+  }
+  .scard.clisten:hover .sbase-r {
+    opacity: 1;
+    pointer-events: auto;
+    transition-delay: 120ms;
+  }
 }
 
 /* Saylo voice commands --------------------------------------------------- */
@@ -439,12 +427,19 @@
   --wave-color: var(--s-accent);
 }
 /* Status pill: hugs its text and wraps to two lines rather than cutting a long
-   Claude result off. 336px stays inside the 340px overlay window (overlay.rs). */
+   Claude result off. RecordingOverlay.tsx measures the label and sets the width
+   inline (clamped 200-336px) so it transitions like every other state; `auto`
+   can't. 336px stays inside the 340px overlay window (overlay.rs). */
 .scard.compact.cstatus {
-  width: auto;
-  min-width: 200px;
   max-width: 336px;
-  border-radius: 22px;
+}
+/* Measures the status label on one line. Matches .sbase.scmd .swork-label. */
+.swork-label.cprobe {
+  position: absolute;
+  visibility: hidden;
+  overflow: visible;
+  font-size: 12.5px;
+  animation: none;
 }
 .scard.compact.cstatus .sbase {
   height: auto;
@@ -526,7 +521,7 @@
   cursor: pointer;
   transition:
     background-color 150ms ease,
-    transform 100ms ease;
+    transform 160ms var(--ov-ease-out);
 }
 .sx-glyph {
   width: 8px;
@@ -538,7 +533,7 @@
   background: rgba(255, 255, 255, 0.16);
 }
 .sx:active {
-  transform: scale(0.92);
+  transform: scale(0.97);
 }
 
 /* working state (transcribing / polishing) — spinner + label */
@@ -565,4 +560,49 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* The row swaps instantly while the pill widens; hold the label back until
+     the width has mostly landed so it never reads "Trans…" mid-grow, and blur
+     it in so the swap reads as one change. */
+  animation: swork-label-in 150ms var(--ov-ease-out) 100ms both;
+}
+@keyframes swork-label-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+}
+/* Reduced motion: keep the fades (they explain state), drop movement --
+   no pop scale, no exit scale, no width/height morphs, no hover slide. */
+@media (prefers-reduced-motion: reduce) {
+  .scard {
+    animation: scard-fade 200ms var(--ov-ease-out);
+  }
+  .scard.compact {
+    animation: none;
+  }
+  .scard.leaving {
+    transform: none;
+  }
+  .scard,
+  .scard.compact,
+  .scard.leaving,
+  .stext {
+    transition-property: opacity;
+  }
+  .scard.clisten .sbase-main,
+  .scard.clisten:hover .sbase-main {
+    transition: none;
+    transform: none;
+  }
+  .sx:active {
+    transform: none;
+  }
+  .swork-label {
+    animation-name: scard-fade;
+  }
+}
+@keyframes scard-fade {
+  from {
+    opacity: 0;
+  }
 }

@@ -28,15 +28,6 @@ type OverlayState =
 const isNoticeState = (state: OverlayState) =>
   state === "notice" || state === "live_notice";
 
-// Mic levels arrive as 16 FFT buckets; the wave line reads a weighted sample of
-// them. Speech energy sits in the low buckets, so they are picked twice.
-const WAVE_BARS = 13;
-const WAVE_CENTRE = (WAVE_BARS - 1) / 2;
-const WAVE_BUCKETS = Array.from({ length: WAVE_BARS }, (_, i) => {
-  const dist = Math.round(Math.abs(i - WAVE_CENTRE));
-  return Math.min(15, dist * 2 + (i > WAVE_CENTRE ? 1 : 0));
-});
-
 // Only call out a model load in the Live preview once it has run this long.
 // Warm loads finish in well under this (~0.2s on Apple Silicon, ~1.5s on a
 // Windows CPU backend), so the common case never flashes a loading notice while
@@ -48,6 +39,17 @@ const OVERLAY_FADE_MS = 300;
 
 // 13px padding on each side, the 16px badge and its 7px gap.
 const NOTICE_PILL_CHROME = 49;
+
+// Command status pill, around its label (the probe includes the label's own
+// 8px side padding): 14 + 6 row padding, 4 main inset, 8 gap, 6 column gap,
+// then the leading glyph and, while busy, the 24px stop button. +2 slack for
+// subpixel rounding so a fitting label never wraps.
+const STATUS_CHROME_BUSY = 14 + 6 + 4 + 13 + 8 + 6 + 24 + 2; // spinner + stop
+const STATUS_CHROME_DONE = 14 + 6 + 4 + 18 + 8 + 6 + 2; // check / cross icon
+// Matches the min/max the status pill had as an auto-width card; 336px stays
+// inside the 340px overlay window (overlay.rs).
+const STATUS_MIN_W = 200;
+const STATUS_MAX_W = 336;
 
 /** Live status of a Saylo voice command, sent by voice_commands.rs. */
 interface CommandStatus {
@@ -76,7 +78,6 @@ const RecordingOverlay: React.FC = () => {
   // Latched per Live session: once the loading notice has opened the panel, keep
   // it open after the load so it doesn't collapse and reopen when text arrives.
   const [loadNoticeShown, setLoadNoticeShown] = useState(false);
-  const [levels, setLevels] = useState<number[]>(Array(WAVE_BARS).fill(0));
   const [streamText, setStreamText] = useState<StreamTextEvent>({
     committed: "",
     tentative: "",
@@ -101,10 +102,11 @@ const RecordingOverlay: React.FC = () => {
   const [commandStatus, setCommandStatus] = useState<CommandStatus | null>(
     null,
   );
+  const [statusWidth, setStatusWidth] = useState<number>();
   const noticeProbeRef = useRef<HTMLSpanElement>(null);
+  const statusProbeRef = useRef<HTMLSpanElement>(null);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
-  const smoothedLevelsRef = useRef<number[]>(Array(16).fill(0));
   // Live-text scroll-back: the text region "sticks" to the newest line while the
   // user is at the bottom; if they scroll up to read history, auto-follow pauses
   // until they scroll back down.
@@ -128,9 +130,8 @@ const RecordingOverlay: React.FC = () => {
         // them would overwrite that event and leave the overlay stuck arming.
         if (overlayState === "recording" || overlayState === "streaming") {
           setCommandStatus(null);
+          // WaveLine resets its own levels when capture is no longer ready.
           setCaptureReady(false);
-          smoothedLevelsRef.current = Array(16).fill(0);
-          setLevels(Array(WAVE_BARS).fill(0));
           setStreamText({ committed: "", tentative: "" });
         }
 
@@ -196,19 +197,6 @@ const RecordingOverlay: React.FC = () => {
         setCaptureReady(true);
       });
 
-      const unlistenLevel = await listen<number[]>("mic-level", (event) => {
-        const newLevels = event.payload as number[];
-        // Light smoothing across the 16 buckets: just enough to take the edge
-        // off FFT jitter. WaveLine eases again per frame, so a heavier blend
-        // here made the wave trail the voice.
-        const smoothed = smoothedLevelsRef.current.map((prev, i) => {
-          const target = newLevels[i] || 0;
-          return prev * 0.3 + target * 0.7;
-        });
-        smoothedLevelsRef.current = smoothed;
-        setLevels(WAVE_BUCKETS.map((bucket) => smoothed[bucket]));
-      });
-
       const unlistenStream = await events.streamTextEvent.listen((event) => {
         setStreamText(event.payload);
       });
@@ -253,7 +241,6 @@ const RecordingOverlay: React.FC = () => {
         unlistenCommandMode();
         unlistenCommandStatus();
         unlistenReady();
-        unlistenLevel();
         unlistenStream();
         unlistenPhase();
         unlistenModel();
@@ -308,6 +295,20 @@ const RecordingOverlay: React.FC = () => {
     );
   }, [noticeTitle, isVisible]);
 
+  // Same for the command status pill: `width: auto` can't transition, so it
+  // snapped while every other state glided. Measure the label on one line and
+  // clamp; past the max the label wraps to two lines inside the fixed width.
+  const statusLabel = commandStatus?.label ?? "";
+  const statusBusy =
+    commandStatus?.phase === "thinking" || commandStatus?.phase === "running";
+  useLayoutEffect(() => {
+    const probe = statusProbeRef.current;
+    if (!probe) return;
+    const chrome = statusBusy ? STATUS_CHROME_BUSY : STATUS_CHROME_DONE;
+    const fit = Math.ceil(probe.getBoundingClientRect().width) + chrome;
+    setStatusWidth(Math.min(STATUS_MAX_W, Math.max(STATUS_MIN_W, fit)));
+  }, [statusLabel, statusBusy, isVisible]);
+
   if (!isVisible && !shownNotice) return null;
 
   // Re-pin when the user is within ~a line of the bottom; unpin otherwise.
@@ -325,7 +326,7 @@ const RecordingOverlay: React.FC = () => {
     : t("overlay.transcribing");
 
   // ---- Shared building blocks (one visual language for every overlay form) ----
-  const waveform = <WaveLine levels={levels} ready={captureReady} />;
+  const waveform = <WaveLine ready={captureReady} />;
 
   const cancelBtn = (
     <button
@@ -513,11 +514,26 @@ const RecordingOverlay: React.FC = () => {
       className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""}`}
     >
       {noticeProbe}
+      {commandStatus && !shownNotice && (
+        <span
+          ref={statusProbeRef}
+          className="swork-label cprobe"
+          aria-hidden="true"
+        >
+          {statusLabel}
+        </span>
+      )}
       <div
         className={`scard compact ${working && isVisible ? "cworking" : ""} ${
           commandStatus ? "cstatus" : commandMode && !working ? "ccommand" : ""
         } ${listening ? "clisten" : ""} ${noticeClass}`}
-        style={shownNotice ? { width: noticeWidth } : undefined}
+        style={
+          shownNotice
+            ? { width: noticeWidth }
+            : commandStatus
+              ? { width: statusWidth }
+              : undefined
+        }
         onClick={dismissNotice}
       >
         {shownNotice
