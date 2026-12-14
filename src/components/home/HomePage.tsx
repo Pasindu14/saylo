@@ -41,7 +41,10 @@ const StatLine: React.FC<{ value: number; label: string }> = ({
   label,
 }) => (
   <div className="flex items-baseline gap-2">
-    <span className="text-[34px] font-light leading-none tracking-[-0.02em] tabular-nums">
+    <span
+      key={value}
+      className="stat-value text-[34px] font-light leading-none tracking-[-0.02em] tabular-nums"
+    >
       {value.toLocaleString()}
     </span>
     <span className="text-[16px] text-text/80">{label}</span>
@@ -57,19 +60,23 @@ const DictationRow: React.FC<DictationRowProps> = ({ entry, time }) => {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const text = entryText(entry);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1350);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
     } catch (error) {
       console.error("Copy failed:", error);
     }
   };
 
   return (
-    <li className="group flex items-start gap-6 px-5 py-[18px] transition-colors hover:bg-text/[0.025]">
+    <li className="dictation-row group flex items-start gap-6 px-5 py-[18px] transition-colors hover:bg-text/[0.025]">
       <span className="w-[72px] shrink-0 pt-[2px] text-[13px] tabular-nums text-ink-3">
         {time}
       </span>
@@ -84,12 +91,15 @@ const DictationRow: React.FC<DictationRowProps> = ({ entry, time }) => {
         <button
           type="button"
           onClick={copy}
-          aria-label={t("home.dictations.copy")}
+          data-copied={copied}
+          aria-label={t(
+            copied ? "settings.debug.liveLogs.copied" : "home.dictations.copy",
+          )}
           title={t("home.dictations.copy")}
           className="shrink-0 rounded-md p-1.5 text-ink-3 opacity-0 transition-opacity hover:bg-text/[0.06] hover:text-text group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
         >
           {copied ? (
-            <Check width={16} height={16} className="text-moss" />
+            <Check width={16} height={16} className="copy-check text-moss" />
           ) : (
             <Copy width={16} height={16} />
           )}
@@ -110,6 +120,15 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const osType = useOsType();
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [recording, setRecording] = useState(false);
+  useEffect(() => {
+    const stop = events.recordingStateEvent.listen(({ payload }) => {
+      setRecording(payload.phase === "started" || payload.phase === "locked");
+    });
+    return () => {
+      void stop.then((off) => off());
+    };
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -158,7 +177,10 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   );
 
   return (
-    <div className="w-full max-w-[1120px]">
+    <div
+      className="saylo-home w-full max-w-[1120px]"
+      data-recording={recording}
+    >
       <h1 className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-[30px] font-medium leading-tight tracking-[-0.01em] text-text">
         <span>{t("home.greeting")}</span>
         {shortcutLabel && (
@@ -171,7 +193,7 @@ const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       <div className="grid grid-cols-1 gap-7 min-[1000px]:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
           {/* Hero banner */}
-          <section className="relative mb-10 overflow-hidden rounded-[22px] bg-[#0b0b0b] px-8 py-7 text-white">
+          <section className="home-banner relative mb-10 overflow-hidden rounded-[22px] bg-[#0b0b0b] px-8 py-7 text-white">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -end-24 -top-24 h-[340px] w-[440px] rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--dark-color-logo-primary)_55%,transparent),color-mix(in_srgb,var(--dark-color-logo-primary)_18%,transparent)_55%,transparent)] blur-2xl"

@@ -908,7 +908,10 @@ pub fn paste_with_submit(
     submit: bool,
 ) -> Result<PasteOutcome, String> {
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    let settings = get_settings(&app_handle);
+    let mut settings = get_settings(&app_handle);
+    if crate::studio::private() {
+        settings.clipboard_handling = ClipboardHandling::DontModify;
+    }
 
     // Windows drops the keystrokes Handy sends to an elevated window and may
     // not say so, so ask before pasting instead of trusting the result. The
@@ -923,6 +926,16 @@ pub fn paste_with_submit(
         log::warn!("Paste into an elevated window failed: {e}");
     }
     Ok(PasteOutcome::Blocked)
+}
+
+pub(crate) fn paste_again(text: String, app: AppHandle) -> Result<(), String> {
+    let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut settings = get_settings(&app);
+    settings.auto_submit = false;
+    if crate::utils::foreground_window_is_elevated() {
+        return Err("elevated".into());
+    }
+    paste_as_configured(text, app, settings, false)
 }
 
 fn paste_as_configured(

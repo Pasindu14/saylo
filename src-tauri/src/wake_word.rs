@@ -1,6 +1,6 @@
 //! Saylo wake word: say "Hey Saylo" to start dictating, hands-free.
 //!
-//! Detection runs in a small companion process (openWakeWord, Python) that
+//! Detection runs in Windows Speech or a configured openWakeWord process that
 //! keeps the mic open and prints one event per line:
 //!
 //! ```text
@@ -112,6 +112,7 @@ impl WakeWordManager {
         if settings.wake_word_enabled {
             if let Err(e) = self.start(app, &settings) {
                 warn!("Wake word not started: {e}");
+                crate::studio::failure(app, e);
             }
         } else {
             self.stop();
@@ -130,25 +131,50 @@ impl WakeWordManager {
             std::env::var("SAYLO_WAKEWORD_DIR").ok(),
             &settings.wake_word_model,
         );
-        for (what, path) in [
-            ("Python environment", &paths.python),
-            ("listener script", &paths.script),
-            ("wake word model", &paths.model),
-        ] {
-            if !path.exists() {
-                return Err(format!("{what} not found at {}", path.display()));
+        let builtin = cfg!(windows)
+            && settings.wake_word_dir.trim().is_empty()
+            && settings.wake_word_model.trim().is_empty()
+            && std::env::var("SAYLO_WAKEWORD_DIR")
+                .unwrap_or_default()
+                .trim()
+                .is_empty();
+        let mut cmd = if builtin {
+            let mut shell = Command::new("powershell.exe");
+            shell
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    include_str!("studio/wake.ps1"),
+                ])
+                .env_remove("SAYLO_WAKE_TEST_WAVE")
+                .env(
+                    "SAYLO_WAKE_CONFIDENCE",
+                    format!("{:.3}", settings.wake_word_threshold),
+                );
+            shell
+        } else {
+            for (what, path) in [
+                ("Python environment", &paths.python),
+                ("listener script", &paths.script),
+                ("wake word model", &paths.model),
+            ] {
+                if !path.exists() {
+                    return Err(format!("{what} not found at {}", path.display()));
+                }
             }
-        }
 
-        let mut cmd = Command::new(&paths.python);
-        cmd.arg("-I")
-            .arg(&paths.script)
-            .arg("--model")
-            .arg(&paths.model)
-            .arg("--threshold")
-            .arg(format!("{:.3}", settings.wake_word_threshold))
-            .current_dir(paths.script.parent().unwrap_or(&paths.script))
-            .stdin(Stdio::piped())
+            let mut cmd = Command::new(&paths.python);
+            cmd.arg("-I")
+                .arg(&paths.script)
+                .arg("--model")
+                .arg(&paths.model)
+                .arg("--threshold")
+                .arg(format!("{:.3}", settings.wake_word_threshold))
+                .current_dir(paths.script.parent().unwrap_or(&paths.script));
+            cmd
+        };
+        cmd.stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         #[cfg(windows)]
@@ -236,7 +262,10 @@ fn handle_event(app: &AppHandle, session: &AtomicBool, event: Event) {
                 }
             }
         }
-        Event::Error(msg) => warn!("Wake word listener error: {msg}"),
+        Event::Error(msg) => {
+            warn!("Wake word listener error: {msg}");
+            crate::studio::failure(app, msg)
+        }
         Event::Other => {}
     }
 }

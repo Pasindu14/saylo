@@ -1,4 +1,5 @@
 import React from "react";
+import { SelectionMarker } from "./ui/SelectionMarker";
 import { useTranslation } from "react-i18next";
 import {
   Cpu,
@@ -8,6 +9,7 @@ import {
   LayoutGrid,
   Mic,
   Scissors,
+  WandSparkles,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
@@ -48,6 +50,13 @@ export const SECTIONS_CONFIG = {
   home: {
     labelKey: "sidebar.home",
     icon: LayoutGrid,
+    component: null,
+    enabled: () => true,
+    group: "main",
+  },
+  studio: {
+    labelKey: "studio.title",
+    icon: WandSparkles,
     component: null,
     enabled: () => true,
     group: "main",
@@ -137,7 +146,7 @@ const NavItem: React.FC<NavItemProps> = ({
     title={label}
     className={`group flex w-full items-center gap-3 rounded-[10px] px-3 py-[9px] text-start text-[15px] leading-none transition-colors cursor-pointer ${
       active
-        ? "bg-text/[0.06] font-medium text-text"
+        ? "font-medium text-text"
         : "text-text/80 hover:bg-text/[0.04] hover:text-text"
     }`}
   >
@@ -179,7 +188,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ));
 
   return (
-    <nav className="flex h-full w-56 shrink-0 flex-col px-3 pt-5 pb-4">
+    <nav className="sidebar-nav relative isolate flex h-full w-56 shrink-0 flex-col px-3 pt-5 pb-4">
+      <SelectionMarker active={activeSection} />
       <SayloLogo width={104} className="mb-7 ms-3" />
       <div className="flex flex-col gap-[3px]">{renderGroup("main")}</div>
       <div className="mt-auto flex flex-col gap-[3px] border-t border-line pt-3">

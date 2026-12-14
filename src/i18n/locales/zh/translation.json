@@ -19,7 +19,9 @@
     "postProcessing": "后处理",
     "history": "历史记录",
     "debug": "调试",
-    "about": "关于"
+    "about": "关于",
+    "home": "Home",
+    "snippets": "Snippets"
   },
   "onboarding": {
     "customModelDescription": "非官方支持",
@@ -348,6 +350,18 @@
           "transcribe_with_post_process": {
             "name": "后处理快捷键",
             "description": "可选：一个专用快捷键，始终对您的转录应用 AI 后处理。"
+          },
+          "rewrite": {
+            "name": "Rewrite selection",
+            "description": "Select text, hold the shortcut and describe your edit. Review before replacing."
+          },
+          "repaste": {
+            "name": "Paste again",
+            "description": "Paste the latest completed dictation without submitting it."
+          },
+          "command": {
+            "name": "Voice Command Shortcut",
+            "description": "Hold it and say what to do, like \"open Chrome and play lofi girl\", \"volume down\" or \"open downloads\"."
           }
         },
         "errors": {
@@ -382,12 +396,14 @@
         "options": {
           "holdOrToggle": "自动",
           "pushToTalk": "按住",
-          "toggle": "切换"
+          "toggle": "切换",
+          "holdOrDoubleTap": "Hold or double-tap"
         },
         "descriptions": {
           "hold_or_toggle": "按住录音，或轻按切换",
           "push_to_talk": "按住快捷键期间录音",
-          "toggle": "轻按快捷键开始录音，再次轻按停止"
+          "toggle": "轻按快捷键开始录音，再次轻按停止",
+          "hold_or_double_tap": "Hold to talk. Double-tap for hands-free, then tap once to finish. A single tap does nothing."
         }
       }
     },
@@ -898,6 +914,70 @@
           "details": "Saylo 使用 ggml 进行快速的本地语音转文字处理。感谢 Georgi Gerganov 和贡献者们的出色工作。"
         }
       }
+    },
+    "cleanup": {
+      "title": "AI cleanup",
+      "description": "Runs on this PC through Ollama, so nothing leaves your computer.",
+      "everyDictation": {
+        "label": "Clean up every dictation",
+        "description": "Use AI cleanup on your main shortcut too, not only the AI cleanup shortcut. Adds a moment after you stop talking."
+      }
+    },
+    "voiceCommands": {
+      "title": "Voice commands",
+      "description": "Hold Ctrl + Caps Lock and say what to do instead of what to type.",
+      "enabled": {
+        "label": "Voice commands",
+        "description": "Open apps and websites, play on YouTube, search, control music and volume, or open folders. Understood by the local AI model, on this PC."
+      },
+      "agent": {
+        "label": "Hand bigger tasks to Claude",
+        "description": "Multi-step requests (find a flight, reply to an email) open Claude Code in a terminal window, using Claude in Chrome. You see every step and it asks before sending, buying or deleting anything."
+      }
+    },
+    "wakeWord": {
+      "title": "Wake word",
+      "description": "Runs on this PC. The mic stays on while listening, and Windows shows the mic icon.",
+      "toggle": {
+        "label": "Start with a wake word",
+        "description": "Say \"Hey Saylo\", then speak. Saylo records until you stop talking and types what you said. No key needed."
+      }
+    },
+    "appearance": {
+      "title": "Appearance",
+      "wave": {
+        "style": "波形样式",
+        "echo": "Echo",
+        "staccato": "Staccato",
+        "label": "波形颜色",
+        "description": "选择配色方案或单独调整每种颜色。预览使用模拟语音。",
+        "reset": "重置",
+        "listening": "聆听中",
+        "left": "左侧",
+        "middle": "中间",
+        "right": "右侧",
+        "aurora": "极光",
+        "ocean": "海洋",
+        "sunset": "日落",
+        "orchid": "兰花",
+        "lime": "青柠",
+        "silver": "银色"
+      },
+      "accent": {
+        "label": "Accent color",
+        "description": "Used for buttons, highlights and the recording pill. Text on it adjusts automatically.",
+        "custom": "Custom color",
+        "presets": {
+          "orange": "Orange",
+          "white": "White",
+          "green": "Green",
+          "blue": "Blue",
+          "purple": "Purple",
+          "pink": "Pink",
+          "yellow": "Yellow",
+          "red": "Red"
+        }
+      }
     }
   },
   "footer": {
@@ -930,6 +1010,8 @@
     "noOptionsFound": "未找到选项"
   },
   "errors": {
+    "studioFailedTitle": "Voice Tool Failed",
+    "studioFailed": "Check your selection, privacy mode and local Ollama model.",
     "loadDirectory": "加载目录时出错: {{error}}",
     "micPermissionDeniedTitle": "麦克风访问被拒绝",
     "micPermissionDenied": {
@@ -982,7 +1064,9 @@
   "overlay": {
     "transcribing": "正在转录...",
     "processing": "处理中...",
-    "loadingModel": "正在加载模型..."
+    "loadingModel": "正在加载模型...",
+    "commandTag": "C",
+    "commandTitle": "Command mode"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} 可能正在阻止 1 个快捷键",
@@ -994,5 +1078,152 @@
     "learnMore": "如何解决",
     "recorderBlocked": "当前无法录制快捷键——macOS 的 Secure Input 正在阻止按键事件。请先解决 Secure Input 警告。",
     "dismiss": "关闭"
+  },
+  "studio": {
+    "title": "Studio",
+    "loading": "Loading tools…",
+    "private": "Private dictation",
+    "privateOn": "Private · On",
+    "privacy": "Private until restart. New dictations skip history, audio files, external cleanup and hooks. Notes, workflows and agent commands are off.",
+    "modes": "Modes",
+    "tools": "Tools",
+    "notes": "Notes",
+    "workflows": "Workflows",
+    "device": "Device & data",
+    "preview": "Preview",
+    "replace": "Review replacement",
+    "answer": "Local AI response",
+    "workflow": "Review workflow",
+    "trust": "Run only trusted steps. Dev starts the project’s Bun dev script. Meeting records your microphone and tries to enable Do not disturb until you stop.",
+    "copy": "Copy",
+    "listen": "Read aloud",
+    "run": "Run steps",
+    "apply": "Replace selection",
+    "dismiss": "Dismiss",
+    "style": "Dictation mode",
+    "normal": "Standard",
+    "smart": "Smart format",
+    "developer": "Developer",
+    "prompt": "AI prompt",
+    "singlish": "Singlish",
+    "mixed": "සිංහල + English",
+    "english": "English",
+    "note": "Voice note",
+    "meeting": "Meeting",
+    "normalHelp": "Use your usual cleanup and snippet settings.",
+    "smartHelp": "Format addresses, lists, phone numbers and LKR amounts. Say “at five, actually six” to correct yourself.",
+    "developerHelp": "Try “camel case first name”, “user service dot get user async”, “console log user” or “open curly bracket”.",
+    "promptHelp": "Turn a rough request into a structured AI prompt.",
+    "singlishHelp": "Write Sinhala with Latin letters and keep English words. Choose multilingual speech recognition.",
+    "mixedHelp": "Keep English words and render Sinhala in Sinhala script. Results depend on your speech and text models.",
+    "englishHelp": "Translate mixed Sinhala and English into English.",
+    "noteHelp": "Save the transcript, title, category and summary in Notes. No paste.",
+    "meetingHelp": "Double-tap Caps Lock for hands-free microphone capture. Stop to save minutes and action items. Get participants’ consent first.",
+    "local": "AI modes use the local Ollama text model. If formatting fails, Saylo keeps the original words.",
+    "speech": "Speech model & language",
+    "keys": "Shortcuts",
+    "commands": "Hold Ctrl + Caps Lock and try “read aloud”, “undo that”, “delete last sentence”, “replace Monday with Friday” on a selection, “clipboard summarize this”, “prompt plan a trip” or “take note buy milk”.",
+    "learn": "Teach a correction",
+    "learnHint": "Save an approved replacement as a snippet. Edit or remove it in Snippets.",
+    "heard": "What Saylo heard",
+    "correct": "What to type",
+    "remember": "Remember correction",
+    "duplicate": "That cue already exists in Snippets.",
+    "template": "Snippet fields include {{fields}}. Start with the cue to insert the rest of your speech.",
+    "project": "Project vocabulary",
+    "scanHint": "Extract up to 500 class, type and function names from a local folder. Review them before adding to Custom Words.",
+    "scan": "Choose folder",
+    "review": "Edit comma-separated names here",
+    "add": "Add words",
+    "vision": "Screen assistant",
+    "installVision": "Download vision model (may use several GB)",
+    "installed": "Model installed",
+    "visionHint": "Say “screen explain this error” with the command shortcut. Visible pixels inside the active window, including overlapping windows, go to this local Ollama vision model. Install it first.",
+    "save": "Save",
+    "search": "Search by meaning",
+    "searchHint": "Search the latest 100 history entries and saved notes with local all-minilm embeddings. Long entries use the first 1,200 characters.",
+    "topic": "What was it about?",
+    "find": "Search",
+    "empty": "Use Voice note or Meeting mode to save your first note.",
+    "noSummary": "Transcript saved. Summary unavailable.",
+    "original": "Transcript",
+    "confirm": "Delete this saved item?",
+    "delete": "Delete",
+    "flow": "Create a voice workflow",
+    "flowHint": "Use the command shortcut and say your phrase. Review before running. Add one step per line using app, project, dev, wait (seconds), url or meeting. Meeting starts recording and tries to turn on Do not disturb in English Windows Settings until you stop.",
+    "phrase": "Start coding",
+    "example": "project E:\\Github\\saylo\ndev\nwait 3\nurl http://localhost:1420",
+    "sample": "Use example",
+    "edit": "Edit",
+    "diagnostics": "Last microphone check",
+    "noAudio": "Record a sample and refresh to check the signal.",
+    "clipping": "Clipping detected. Reduce microphone gain.",
+    "quiet": "Low input level. Move closer to the microphone.",
+    "noise": "High background level. Try a quieter room.",
+    "healthy": "Signal looks good.",
+    "refresh": "Refresh",
+    "recovery": "Recording recovery",
+    "recoveryHint": "Keep temporary microphone audio on disk during dictation. A normal stop removes it. After a crash, restore audio to History and retry transcription.",
+    "enabled": "Recovery on",
+    "disabled": "Recovery off",
+    "recover": "Restore to History",
+    "discard": "Discard",
+    "portable": "Portable settings",
+    "portableHint": "Back up shortcuts, custom words, snippets and prompts. Import merges new content and replaces matching shortcuts. Only import trusted files.",
+    "export": "Export JSON",
+    "import": "Import JSON",
+    "invalid": "This backup is too large.",
+    "merge": "Merge settings",
+    "auto": "Automatic",
+    "language": "Next language",
+    "model": "Next speech model",
+    "switch": "Switch mode, language or model",
+    "signal": "Peak {{peak}}% · Quietest frame {{floor}}% · Clipped {{clip}}%"
+  },
+  "home": {
+    "greeting": "Hey, get back into the flow with",
+    "banner": {
+      "title_start": "Your voice stays",
+      "title_em": "on this PC",
+      "body": "Saylo runs Whisper on your own GPU. No cloud, no subscription.",
+      "cta": "Pick a model"
+    },
+    "dictations": {
+      "title": "Today's dictations",
+      "view_all": "View all",
+      "copy": "Copy text",
+      "empty_entry": "No speech was picked up.",
+      "none_title": "Nothing dictated yet today",
+      "none_body": "Press {{shortcut}} in any app and start talking.",
+      "none_body_no_shortcut": "Set a shortcut in General, then start talking."
+    },
+    "stats": {
+      "words_today_one": "word today",
+      "words_today_other": "words today",
+      "dictations_today_one": "dictation today",
+      "dictations_today_other": "dictations today",
+      "streak_one": "day streak",
+      "streak_other": "day streak"
+    },
+    "tip": {
+      "title": "Works in every app",
+      "body": "Press {{shortcut}}, speak, and Saylo types wherever your cursor is.",
+      "body_no_shortcut": "Set a shortcut, speak, and Saylo types wherever your cursor is.",
+      "cta": "Change shortcut"
+    }
+  },
+  "snippets": {
+    "title": "Snippets",
+    "description": "Say a short phrase, and Saylo types the full text. Great for emails, addresses, links and replies you send often.",
+    "add": "Add snippet",
+    "trigger": "When I say",
+    "triggerPlaceholder": "my email",
+    "expansion": "Type",
+    "expansionPlaceholder": "you@example.com",
+    "delete": "Delete snippet",
+    "empty": {
+      "title": "No snippets yet",
+      "body": "Add one, then just say its phrase while dictating. Capitals and punctuation don't matter, so \"My email.\" works too."
+    }
   }
 }

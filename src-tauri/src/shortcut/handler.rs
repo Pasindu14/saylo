@@ -34,6 +34,18 @@ pub fn handle_shortcut_event(
 ) {
     let settings = get_settings(app);
 
+    if binding_id == "repaste" {
+        if !is_pressed {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                if let Err(e) = crate::studio::repaste(&app).await {
+                    crate::studio::failure(&app, e)
+                }
+            });
+        }
+        return;
+    }
     // Transcribe bindings are handled by the coordinator.
     if is_transcribe_binding(binding_id) {
         if let Some(coordinator) = app.try_state::<TranscriptionCoordinator>() {

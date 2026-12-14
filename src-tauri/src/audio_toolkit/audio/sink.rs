@@ -92,6 +92,7 @@ pub struct CaptureSink {
     ready: Option<mpsc::Sender<()>>,
     samples: Vec<f32>,
     heard_sound: bool,
+    pub(crate) monitor: crate::studio::capture::Monitor,
 }
 
 /// Spectrum window at 16 kHz: 32 ms, near the overlay's ~30 Hz refresh.
@@ -128,6 +129,7 @@ impl CaptureSink {
             ready: Some(ready),
             samples: Vec::new(),
             heard_sound: false,
+            monitor: Default::default(),
         }
     }
 
@@ -180,6 +182,7 @@ impl Sink for CaptureSink {
 
         // Mono by construction: the recorder mixes down or picks one channel.
         let real = &chunk.samples[..chunk.valid_frames];
+        self.monitor.push(real);
         if let Some(levels) = self.visualizer.feed(real) {
             (self.on_levels)(levels);
         }

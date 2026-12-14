@@ -29,6 +29,7 @@ mod settings;
 mod shortcut;
 mod signal_handle;
 mod snippets;
+mod studio;
 mod system_languages;
 mod transcription_coordinator;
 mod transcription_hook;
@@ -693,6 +694,7 @@ pub fn run(cli_args: CliArgs) {
 
     let specta_builder = Builder::<tauri::Wry>::new()
         .commands(collect_commands![
+            studio::studio,
             shortcut::change_binding,
             shortcut::reset_binding,
             shortcut::change_shortcut_activation_setting,
@@ -730,6 +732,8 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_voice_command_agent_enabled_setting,
             shortcut::change_wake_word_enabled_setting,
             shortcut::change_accent_color_setting,
+            shortcut::change_wave_style_setting,
+            shortcut::change_wave_colors_setting,
             voice_agent::cancel_voice_agent,
             shortcut::change_experimental_enabled_setting,
             shortcut::change_post_process_base_url_setting,
@@ -853,6 +857,10 @@ pub fn run(cli_args: CliArgs) {
         )
         .expect("Failed to export typescript bindings");
 
+    #[cfg(debug_assertions)]
+    if std::env::var_os("SAYLO_EXPORT_BINDINGS_ONLY").is_some() {
+        return;
+    }
     let invoke_handler = specta_builder.invoke_handler();
 
     // The headless path must run as its own instance (see the single-instance

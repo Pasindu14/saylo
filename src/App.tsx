@@ -6,6 +6,8 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { Studio } from "./components/Studio";
 import { useTranslation } from "react-i18next";
 import { platform } from "@tauri-apps/plugin-os";
 import {
@@ -88,6 +90,16 @@ function App() {
   // is still on disk: they must update it before the app can transcribe.
   const [migrationModelId, setMigrationModelId] = useState<string | null>(null);
   const [currentSection, setCurrentSection] = useState<SidebarSection>("home");
+  const [studioView, setStudioView] = useState({ tab: "modes", key: 0 });
+  useEffect(() => {
+    const stop = listen<string>("studio-open", ({ payload }) => {
+      setStudioView((old) => ({ tab: payload, key: old.key + 1 }));
+      setCurrentSection("studio");
+    });
+    return () => {
+      void stop.then((off) => off());
+    };
+  }, []);
   const showHistory = useCallback(() => setCurrentSection("history"), []);
   const { settings, updateSetting } = useSettings();
   // Saylo accent color follows the saved setting (and live edits).
@@ -344,15 +356,20 @@ function App() {
               <div ref={settingsScrollRef} className="flex-1 overflow-y-auto">
                 {/* Models fills the panel: its table scrolls, not the page. */}
                 <div
-                  className={`flex flex-col items-center px-6 py-8 sm:px-10 gap-5 ${currentSection === "models" ? "h-full" : ""}`}
+                  key={currentSection}
+                  className={`section-arrival flex flex-col items-center px-6 py-8 sm:px-10 gap-5 ${currentSection === "models" ? "h-full" : ""}`}
                 >
                   <SecureInputWarning />
-                  {renderSettingsContent(
-                    currentSection,
-                    setOnboardingPreview,
-                    runOnboarding,
-                    runModelMigration,
-                    setCurrentSection,
+                  {currentSection === "studio" ? (
+                    <Studio key={studioView.key} initial={studioView.tab} />
+                  ) : (
+                    renderSettingsContent(
+                      currentSection,
+                      setOnboardingPreview,
+                      runOnboarding,
+                      runModelMigration,
+                      setCurrentSection,
+                    )
                   )}
                 </div>
               </div>

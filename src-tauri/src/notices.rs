@@ -39,6 +39,7 @@ pub enum NoticeSource {
 /// The frontend maps each code to its text in `src/lib/notices.ts`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub enum NoticeCode {
+    StudioFailed,
     TranscriptionFailed,
     PasteFailed,
     PasteBlockedElevated,
@@ -56,7 +57,8 @@ pub enum NoticeCode {
 impl NoticeCode {
     fn level(self) -> NoticeLevel {
         match self {
-            Self::TranscriptionFailed
+            Self::StudioFailed
+            | Self::TranscriptionFailed
             | Self::PasteFailed
             | Self::PasteBlockedElevated
             | Self::NoMicrophone
@@ -73,6 +75,7 @@ impl NoticeCode {
     /// The same `errors.*Title` string the frontend shows (see `build.rs`).
     pub fn tray_title(self, strings: &TrayStrings) -> &str {
         match self {
+            Self::StudioFailed => &strings.studio_failed_title,
             Self::TranscriptionFailed => &strings.transcription_failed_title,
             Self::PasteFailed => &strings.paste_failed_title,
             Self::PasteBlockedElevated => &strings.paste_blocked_elevated_title,

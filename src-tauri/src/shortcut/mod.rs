@@ -1210,6 +1210,45 @@ pub fn change_accent_color_setting(app: AppHandle, color: String) -> Result<(), 
     Ok(())
 }
 
+#[tauri::command]
+#[specta::specta]
+pub fn change_wave_style_setting(app: AppHandle, style: settings::WaveStyle) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.wave_style = style;
+    settings::write_settings(&app, settings);
+    let _ = app.emit("wave-style-changed", style);
+    Ok(())
+}
+
+/// Commit all four stops together so the overlay never sees a partial gradient.
+#[tauri::command]
+#[specta::specta]
+pub fn change_wave_colors_setting(
+    app: AppHandle,
+    colors: Vec<String>,
+    flat: bool,
+) -> Result<(), String> {
+    if colors.len() != 4 {
+        return Err("Expected a listening color and three wave colors".into());
+    }
+    let colors = colors
+        .iter()
+        .map(|color| settings::normalize_hex_color(color))
+        .collect::<Option<Vec<_>>>()
+        .ok_or("Invalid wave color")?;
+    let mut settings = settings::get_settings(&app);
+    let event = if flat {
+        settings.flat_wave_colors = colors.clone();
+        "flat-wave-colors-changed"
+    } else {
+        settings.wave_colors = colors.clone();
+        "wave-colors-changed"
+    };
+    settings::write_settings(&app, settings);
+    let _ = app.emit(event, colors);
+    Ok(())
+}
+
 /// Turn the "Hey Saylo" wake word on or off; starts/stops the listener.
 #[tauri::command]
 #[specta::specta]

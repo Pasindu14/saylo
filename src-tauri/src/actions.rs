@@ -465,6 +465,7 @@ pub(crate) async fn process_transcription_output(
     app: &AppHandle,
     transcription: &str,
     post_process: bool,
+    mode: &str,
 ) -> ProcessedTranscription {
     let settings = get_settings(app);
     // Saylo: a trailing "send it" is an instruction, not text. Take it off
@@ -475,7 +476,15 @@ pub(crate) async fn process_transcription_output(
     let mut post_process_prompt: Option<String> = None;
     let mut post_process_failed = false;
 
-    if post_process && !final_text.is_empty() {
+    if !matches!(mode, "normal" | "file") && !final_text.is_empty() {
+        match crate::studio::format(app, mode, &final_text).await {
+            Ok(text) => {
+                final_text = text;
+                post_processed_text = Some(final_text.clone());
+            }
+            Err(_) => post_process_failed = true,
+        }
+    } else if post_process && !crate::studio::private() && !final_text.is_empty() {
         let cleanup_started = Instant::now();
         // A reply that's blank once cleaned is no better than none.
         let outcome = match tokio::time::timeout(
@@ -527,7 +536,22 @@ pub(crate) async fn process_transcription_output(
     // Snippets run last, on the cleaned text, so the AI model never rewrites an
     // expansion (an email address, a signature).
     if !settings.snippets.is_empty() {
-        final_text = crate::snippets::expand(&final_text, &settings.snippets);
+        let before = final_text.clone();
+        final_text = crate::snippets::expand_with(&final_text, &settings.snippets, || {
+            if mode == "file" {
+                String::new()
+            } else {
+                crate::studio::clipboard(app)
+            }
+        });
+        if final_text != before
+            && !settings
+                .snippets
+                .iter()
+                .any(|s| s.expansion.contains("{{clipboard}}"))
+        {
+            post_processed_text = Some(final_text.clone())
+        }
     }
 
     ProcessedTranscription {
@@ -568,7 +592,7 @@ impl ShortcutAction for TranscribeAction {
             let s = get_settings(app);
             let cleans_up =
                 s.post_process_enabled && (self.post_process || s.post_process_every_dictation);
-            if self.command || cleans_up {
+            if (self.command || cleans_up) && !crate::studio::private() {
                 let provider = if self.command {
                     s.post_process_provider("ollama")
                 } else {
@@ -791,6 +815,15 @@ impl ShortcutAction for TranscribeAction {
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
                                                  // The dedicated shortcut always cleans up; with "every dictation" on,
                                                  // the main shortcut does too.
+        let processing = crate::studio::Processing::start();
+        let target = if self.command {
+            crate::studio::foreground()
+        } else {
+            0
+        };
+        let private = crate::studio::private();
+        let mode = crate::studio::config(app).mode;
+        let note = !private && !self.command && matches!(mode.as_str(), "note" | "meeting");
         let command = self.command;
         let post_process = !command
             && (self.post_process || {
@@ -800,6 +833,7 @@ impl ShortcutAction for TranscribeAction {
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
+            let _processing = processing;
             let _guard = FinishGuard(ah.clone(), Arc::clone(&tm));
             debug!(
                 "Starting async transcription task for binding: {}",
@@ -837,9 +871,10 @@ impl ShortcutAction for TranscribeAction {
                     let file_name = format!("handy-{}.wav", chrono::Utc::now().timestamp());
                     let wav_path = hm.recordings_dir().join(&file_name);
                     let wav_path_for_verify = wav_path.clone();
-                    let samples_for_wav = samples.clone();
+                    let samples_for_wav = (!private && !command && !note).then(|| samples.clone());
                     let wav_handle = tauri::async_runtime::spawn_blocking(move || {
-                        crate::audio_toolkit::save_wav_file(&wav_path, &samples_for_wav)
+                        samples_for_wav
+                            .map(|data| crate::audio_toolkit::save_wav_file(&wav_path, &data))
                     });
 
                     // Transcribe concurrently with WAV save: the live decode's
@@ -851,7 +886,8 @@ impl ShortcutAction for TranscribeAction {
 
                     // Await WAV save and verify
                     let wav_saved = match wav_handle.await {
-                        Ok(Ok(())) => {
+                        Ok(None) => false,
+                        Ok(Some(Ok(()))) => {
                             match crate::audio_toolkit::verify_wav_file(
                                 &wav_path_for_verify,
                                 sample_count,
@@ -863,7 +899,7 @@ impl ShortcutAction for TranscribeAction {
                                 }
                             }
                         }
-                        Ok(Err(e)) => {
+                        Ok(Some(Err(e))) => {
                             error!("Failed to save WAV file: {}", e);
                             false
                         }
@@ -893,22 +929,45 @@ impl ShortcutAction for TranscribeAction {
 
                             // Saylo voice command: carry it out instead of
                             // pasting. Not saved to history.
-                            if command {
-                                // Commands never enter history, so their audio
-                                // would never be cleaned up: drop it now.
-                                if wav_saved {
-                                    let _ = std::fs::remove_file(&wav_path_for_verify);
+                            if note {
+                                show_processing_overlay(&ah);
+                                let result = complete_unless_cancelled(
+                                    crate::studio::record_note(&ah, &mode, &transcription),
+                                    || rm.was_cancelled_since(cancel_generation),
+                                )
+                                .await;
+                                if let Some(Err(e)) = result {
+                                    crate::studio::failure(&ah, e)
+                                } else {
+                                    notices::clear(&ah, NoticeSource::Dictation);
+                                    utils::hide_recording_overlay(&ah);
                                 }
+                                set_tray_state(&ah, TrayIconState::Idle);
+                                return;
+                            }
+                            if command {
                                 show_processing_overlay(&ah);
                                 let outcome = complete_unless_cancelled(
-                                    crate::voice_commands::run(&ah, &transcription),
+                                    crate::studio::command(
+                                        &ah,
+                                        &transcription,
+                                        binding_id == "rewrite",
+                                        target,
+                                    ),
                                     || rm.was_cancelled_since(cancel_generation),
                                 )
                                 .await;
                                 let finished = outcome.is_some();
                                 match outcome {
-                                    Some(Ok(done)) => debug!("Voice command: {done}"),
-                                    Some(Err(e)) => warn!("Voice command failed: {e}"),
+                                    Some(Ok(done)) => {
+                                        notices::clear(&ah, NoticeSource::Dictation);
+                                        debug!("Voice command: {done}")
+                                    }
+                                    Some(Err(e)) => {
+                                        crate::studio::failure(&ah, e);
+                                        set_tray_state(&ah, TrayIconState::Idle);
+                                        return;
+                                    }
                                     None => debug!("Voice command cancelled"),
                                 }
                                 // Leave the result (\u{2713} Opened YouTube) on the pill
@@ -934,7 +993,12 @@ impl ShortcutAction for TranscribeAction {
                                 }
                             }
                             let Some(processed) = complete_unless_cancelled(
-                                process_transcription_output(&ah, &transcription, post_process),
+                                process_transcription_output(
+                                    &ah,
+                                    &transcription,
+                                    post_process,
+                                    &mode,
+                                ),
                                 || rm.was_cancelled_since(cancel_generation),
                             )
                             .await
@@ -969,7 +1033,14 @@ impl ShortcutAction for TranscribeAction {
                             // The user's hook only changes what gets pasted;
                             // history above keeps the text as produced.
                             let Some(final_text) = complete_unless_cancelled(
-                                crate::transcription_hook::apply(&ah, processed.final_text),
+                                async {
+                                    if private {
+                                        processed.final_text
+                                    } else {
+                                        crate::transcription_hook::apply(&ah, processed.final_text)
+                                            .await
+                                    }
+                                },
                                 || rm.was_cancelled_since(cancel_generation),
                             )
                             .await
@@ -996,6 +1067,7 @@ impl ShortcutAction for TranscribeAction {
                                 std::thread::Builder::new()
                                     .name("paste".into())
                                     .spawn(move || {
+                                        let _processing = _processing;
                                         if rm_for_paste.was_cancelled_since(cancel_generation) {
                                             debug!(
                                                 "Transcription operation cancelled before paste"
@@ -1200,6 +1272,13 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         Arc::new(TranscribeAction {
             post_process: true,
             command: false,
+        }) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "rewrite".to_string(),
+        Arc::new(TranscribeAction {
+            post_process: false,
+            command: true,
         }) as Arc<dyn ShortcutAction>,
     );
     map.insert(

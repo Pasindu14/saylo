@@ -175,6 +175,21 @@ const settingUpdaters: {
   wake_word_enabled: (value) =>
     commands.changeWakeWordEnabledSetting(value as boolean),
   accent_color: (value) => commands.changeAccentColorSetting(value as string),
+  wave_style: async (style) => {
+    if (!style) return;
+    const result = await commands.changeWaveStyleSetting(style);
+    if (result.status === "error") throw new Error(result.error);
+  },
+  flat_wave_colors: async (colors) => {
+    if (!colors) return;
+    const result = await commands.changeWaveColorsSetting(colors, true);
+    if (result.status === "error") throw new Error(result.error);
+  },
+  wave_colors: async (colors) => {
+    if (!colors) return;
+    const result = await commands.changeWaveColorsSetting(colors, false);
+    if (result.status === "error") throw new Error(result.error);
+  },
   post_process_selected_prompt_id: (value) =>
     commands.setPostProcessSelectedPrompt(value as string),
   mute_while_recording: (value) =>

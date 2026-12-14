@@ -15,7 +15,7 @@ pub use crate::tray::*;
 /// Preserve diagnostic text in development builds, but redact it in releases.
 /// Do not use for secrets such as API keys, which must always be redacted.
 pub fn redact_text(text: &str) -> &str {
-    if cfg!(debug_assertions) {
+    if cfg!(debug_assertions) && !crate::studio::private() {
         text
     } else {
         "[REDACTED]"

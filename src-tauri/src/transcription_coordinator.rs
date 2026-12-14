@@ -670,7 +670,7 @@ pub struct TranscriptionCoordinator {
 }
 
 pub fn is_transcribe_binding(id: &str) -> bool {
-    id == "transcribe" || id == "transcribe_with_post_process" || id == "command"
+    id == "transcribe" || id == "transcribe_with_post_process" || id == "command" || id == "rewrite"
 }
 
 impl TranscriptionCoordinator {

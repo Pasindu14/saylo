@@ -815,7 +815,7 @@ async fn find_youtube_video(query: &str) -> Option<String> {
 }
 
 /// A `tokio::process::Command` that never flashes a console window.
-fn hidden_command(program: &str) -> tokio::process::Command {
+pub(crate) fn hidden_command(program: &str) -> tokio::process::Command {
     #[allow(unused_mut)]
     let mut cmd = tokio::process::Command::new(program);
     #[cfg(target_os = "windows")]
@@ -961,7 +961,7 @@ async fn find_store_app_id(name: &str) -> Option<String> {
         .map(|(_, id)| id)
 }
 
-async fn open_app(app: &AppHandle, name: &str) -> Result<String, String> {
+pub(crate) async fn open_app(app: &AppHandle, name: &str) -> Result<String, String> {
     if let Some(target) = known_app_target(name) {
         if target.ends_with(':') {
             app.opener()

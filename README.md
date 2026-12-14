@@ -18,12 +18,22 @@ From [Bitlabs](https://bitlabs.it.com), Sri Lanka.
 | 📋 | **Snippets** | Say a short cue like "my email" and get the full text pasted. |
 | ↩️ | **"Send it"** | End with "send it" or "press enter" and Saylo pastes, then hits Enter. Good for chat apps. |
 | 🗣️ | **Voice commands** | Ctrl + Caps Lock: "open YouTube", "search for…", volume, media keys. A local model picks the action and Saylo's own code runs it. |
-| 🎨 | **Accent colours** | Pick your colour. The recording pill shows a live wave line while you talk. |
+| 🎨 | **Accent colours** | Pick an accent colour and customise the recording wave. |
+
+### Recording styles
+
+Open **General → Appearance → Wave style** to preview and select a recording pill. **Echo** draws a wave with a faint trailing line. **Staccato** uses 19 bouncing bars. Both are 112 × 30 pixels and share a colour palette. **Aurora** keeps its own colours. Previews use simulated speech, so you can try them without opening the microphone.
+
+[![Echo, Staccato and Aurora in the wave style picker](docs/saylo/wave-styles.png)](docs/saylo/wave-styles.mp4)
+
+### Studio
+
+Open **Studio** for selection rewriting, voice editing, developer and Sinhala-English modes, notes, meeting summaries, private dictation, semantic search and workflows. See the [Studio guide](docs/saylo/studio.md) for shortcuts, optional models and data controls.
 
 ### Experimental
 
 - **Claude agent.** Multi-step voice tasks can be handed to [Claude Code](https://claude.com/claude-code) working in Chrome. It only uses the browser and stops before any send, post, buy or delete. Needs Claude Code and Claude in Chrome installed.
-- **Wake word ("Hey Saylo").** Needs a separate openWakeWord listener that isn't in this repo yet. Set its folder in settings or with `SAYLO_WAKEWORD_DIR`.
+- **Wake word ("Hey Saylo").** Uses Windows English (US) desktop speech recognition by default. A custom openWakeWord listener can be configured with `SAYLO_WAKEWORD_DIR`.
 
 ## Install
 

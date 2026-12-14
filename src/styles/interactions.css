@@ -1,0 +1,215 @@
+/* A resting state never needs a running animation. */
+:root {
+  --settle: cubic-bezier(0.2, 0.85, 0.25, 1);
+  --press: cubic-bezier(0.25, 0.9, 0.35, 1.32);
+}
+.selection-marker {
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-logo-primary) 10%, transparent);
+}
+.sidebar-nav .selection-marker::after {
+  content: "";
+  position: absolute;
+  inset-block: 27%;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 12px;
+  background: var(--color-logo-primary);
+}
+.sidebar-nav button[aria-current] svg {
+  stroke-width: 2.1;
+}
+:is(
+  .sidebar-nav button,
+  .studio button,
+  .pressable,
+  .dictation-row button
+):focus-visible {
+  outline: 2px solid var(--color-logo-primary);
+  outline-offset: 3px;
+}
+
+.switch-track {
+  display: block;
+  position: relative;
+  width: 2.75rem;
+  height: 1.5rem;
+  padding: 2px;
+  border-radius: 99px;
+  background-color: var(--color-line-strong);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 8%);
+}
+.switch-track::after {
+  content: "";
+  display: block;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: 100%;
+  background-color: white;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 24%),
+    0 0 0 1px rgb(0 0 0 / 5%);
+}
+input:checked + .switch-track {
+  background-color: var(--color-background-ui);
+}
+input:checked + .switch-track::after {
+  translate: 1.25rem 0;
+}
+input:checked + .switch-track:dir(rtl)::after {
+  translate: -1.25rem 0;
+}
+input:focus-visible + .switch-track {
+  outline: 2px solid var(--color-logo-primary);
+  outline-offset: 3px;
+}
+label:has(input:disabled) .switch-track {
+  opacity: 0.65;
+}
+
+.saylo-home[data-recording="true"] kbd {
+  box-shadow: 0 0 0 5px
+    color-mix(in srgb, var(--color-logo-primary) 18%, transparent);
+}
+.dictation-row [data-copied="true"] {
+  opacity: 1;
+  color: var(--color-moss);
+  background: var(--color-moss-wash);
+}
+@media (hover: none) {
+  .dictation-row button {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .selection-marker {
+    transition:
+      transform 280ms var(--settle),
+      width 220ms var(--settle),
+      height 220ms var(--settle);
+  }
+  .section-arrival {
+    animation: section-in 230ms var(--settle);
+  }
+  .sidebar-nav button svg {
+    transition:
+      color 140ms,
+      scale 180ms var(--press);
+  }
+  .sidebar-nav button[aria-current] svg {
+    animation: icon-pop 280ms var(--settle);
+  }
+  :is(.pressable, .dictation-row button, .sidebar-nav button) {
+    transition:
+      scale 160ms var(--press),
+      color 140ms,
+      opacity 140ms,
+      background-color 140ms,
+      border-color 140ms;
+  }
+  :is(.pressable, .dictation-row button, .sidebar-nav button):enabled:active {
+    scale: 0.965;
+    transition-duration: 70ms;
+  }
+  .switch-track {
+    transition:
+      background-color 160ms,
+      box-shadow 200ms;
+  }
+  .switch-track::after {
+    transition:
+      translate 230ms var(--press),
+      scale 130ms var(--settle);
+  }
+  label:active input:enabled + .switch-track::after {
+    scale: 1.13 0.9;
+  }
+  .saylo-home kbd {
+    transition:
+      box-shadow 180ms,
+      translate 190ms var(--press),
+      scale 190ms var(--press);
+  }
+  .saylo-home[data-recording="true"] kbd {
+    translate: 0 2px;
+    scale: 0.97;
+  }
+  .home-banner > [aria-hidden] {
+    transition: transform 650ms var(--settle);
+  }
+  .saylo-home button .lucide-arrow-right {
+    transition: translate 190ms var(--settle);
+  }
+  .saylo-home .stat-value,
+  .dictation-row:first-child {
+    animation: section-in 260ms var(--settle);
+  }
+  .copy-check {
+    animation: icon-pop 320ms var(--settle);
+  }
+  .copy-check path {
+    stroke-dasharray: 25;
+    animation: draw-check 220ms ease-out;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .sidebar-nav button:not([aria-current]):hover svg {
+      scale: 1.12;
+      color: var(--color-logo-primary);
+    }
+    label:hover input:enabled + .switch-track {
+      box-shadow: 0 0 0 4px
+        color-mix(in srgb, var(--color-logo-primary) 11%, transparent);
+    }
+    .home-banner:hover > [aria-hidden]:first-child {
+      transform: translate(-34px, 16px) scale(1.09);
+    }
+    .home-banner:hover > [aria-hidden]:nth-child(2) {
+      transform: translate(22px, -18px);
+    }
+    .saylo-home button:hover .lucide-arrow-right {
+      translate: 3px 0;
+    }
+  }
+}
+@keyframes section-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes icon-pop {
+  0% {
+    scale: 0.8;
+  }
+  55% {
+    scale: 1.13;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes draw-check {
+  from {
+    stroke-dashoffset: 25;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .saylo-home button {
+    transition: none;
+    scale: 1;
+  }
+  .sidebar-nav button,
+  .sidebar-nav button svg,
+  .pressable {
+    transition: none;
+  }
+}

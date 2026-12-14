@@ -44,11 +44,9 @@ tauri_panel! {
 // On Windows these sizes are additionally multiplied by the accessibility text
 // scale (see windows_text_scale_factor), which WebView2 applies as a zoom.
 //
-// Compact overlay (Minimal / transcribing / processing): the 40h pill animates
-// width from 172 (--ov-rest-w) to 216 (--ov-work-w) and expands from center, so
-// the window must fit the widest state plus a little slack. The longest notice
-// titles need nearly all of it.
-// Saylo's neon pill glows past its edges, so the page pads the card by
+// Compact recording pills are 112 x 30 or 204 x 46 including borders. The working
+// state is 218 x 46 and long notices use nearly the entire window.
+// To leave room for the pill's shadow, the page pads the card by
 // `--ov-glow` (RecordingOverlay.css) on every side. Windows grow by twice that,
 // and the screen-edge offsets below shrink by it, so the pill itself stays put.
 const OVERLAY_GLOW: f64 = 14.0;

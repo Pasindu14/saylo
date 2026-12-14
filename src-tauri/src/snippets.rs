@@ -107,7 +107,13 @@ fn find_run(words: &[Word], key: &str, from: usize) -> Option<(usize, usize)> {
 
 /// Expands every snippet cue found in `text`. Longer cues win over shorter
 /// ones they contain ("my work email" before "my email").
+#[cfg(test)]
 pub fn expand(text: &str, snippets: &[Snippet]) -> String {
+    expand_with(text, snippets, || String::new())
+}
+
+pub fn expand_with(text: &str, snippets: &[Snippet], clipboard: impl Fn() -> String) -> String {
+    let now = chrono::Local::now();
     let mut ordered: Vec<(&Snippet, String)> = snippets
         .iter()
         .map(|s| (s, folded_key(&s.trigger)))
@@ -123,15 +129,37 @@ pub fn expand(text: &str, snippets: &[Snippet]) -> String {
             let Some((first, last)) = find_run(&ws, &key, from) else {
                 break;
             };
+            let mut expansion = snippet
+                .expansion
+                .replace("{{date}}", &now.format("%Y-%m-%d").to_string())
+                .replace("{{time}}", &now.format("%H:%M").to_string());
+            if expansion.contains("{{spoken}}") && first == 0 {
+                let rest = ws
+                    .get(last + 1)
+                    .map(|w| result[w.start..].trim_end_matches(['.', ',', '!']))
+                    .unwrap_or_default();
+                let rendered = if expansion.contains("{{clipboard}}") {
+                    expansion.replace("{{clipboard}}", &clipboard())
+                } else {
+                    expansion
+                };
+                return rendered.replace("{{spoken}}", rest);
+            }
+            if expansion.contains("{{spoken}}") {
+                break;
+            }
+            if expansion.contains("{{clipboard}}") {
+                expansion = expansion.replace("{{clipboard}}", &clipboard())
+            }
             // The whole dictation is the cue: give back just the expansion.
             if first == 0 && last == ws.len() - 1 {
-                return snippet.expansion.clone();
+                return expansion;
             }
             let (start, end) = (ws[first].start, ws[last].end);
-            result.replace_range(start..end, &snippet.expansion);
+            result.replace_range(start..end, &expansion);
             // Resume after the inserted text so an expansion that contains its
             // own cue can't loop forever.
-            let resume_at = start + snippet.expansion.len();
+            let resume_at = start + expansion.len();
             from = words(&result)
                 .iter()
                 .position(|w| w.start >= resume_at)
@@ -154,6 +182,16 @@ mod tests {
             trigger: trigger.to_string(),
             expansion: expansion.to_string(),
         }
+    }
+
+    #[test]
+    fn dynamic_fields_are_lazy() {
+        let s = [snip("invoice", "Hi {{spoken}}, total {{clipboard}}")];
+        assert_eq!(
+            expand_with("invoice Pasi.", &s, || "LKR 300".into()),
+            "Hi Pasi, total LKR 300"
+        );
+        assert_eq!(expand_with("hello", &s, || panic!()), "hello");
     }
 
     #[test]

@@ -145,6 +145,17 @@ pub enum OverlayStyle {
     Live,
 }
 
+/// Visual treatment of the microphone signal, independent of the overlay layout.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum WaveStyle {
+    Echo,
+    Staccato,
+    #[default]
+    #[serde(other)]
+    Aurora,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ModelUnloadTimeout {
@@ -522,6 +533,13 @@ pub struct AppSettings {
     /// Saylo accent color (#rrggbb) for buttons, highlights and the pill.
     #[serde(default = "default_accent_color")]
     pub accent_color: String,
+    /// Listening line, then the left, middle and right colors of the speech wave.
+    #[serde(default = "default_wave_colors")]
+    pub wave_colors: Vec<String>,
+    #[serde(default)]
+    pub wave_style: WaveStyle,
+    #[serde(default = "default_flat_wave_colors")]
+    pub flat_wave_colors: Vec<String>,
     #[serde(default = "default_post_process_provider_id")]
     pub post_process_provider_id: String,
     #[serde(default = "default_post_process_providers")]
@@ -754,6 +772,17 @@ fn default_true() -> bool {
 /// Picked from the "Hey Saylo" model's sweep: the lowest threshold that keeps
 /// false triggers under 0.5 per hour on the openWakeWord validation stream.
 pub const DEFAULT_ACCENT_COLOR: &str = "#ff4d00";
+
+fn default_flat_wave_colors() -> Vec<String> {
+    vec!["#ffffff".to_string(); 4]
+}
+
+fn default_wave_colors() -> Vec<String> {
+    ["#ffffff", "#4728ff", "#ed3db4", "#ff7041"]
+        .into_iter()
+        .map(String::from)
+        .collect()
+}
 
 fn default_accent_color() -> String {
     DEFAULT_ACCENT_COLOR.to_string()
@@ -1102,6 +1131,22 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: default_post_process_shortcut.to_string(),
         },
     );
+    #[cfg(windows)]
+    for (id, name, key) in [
+        ("rewrite", "Rewrite selection", "alt+capslock"),
+        ("repaste", "Paste again", "ctrl+alt+v"),
+    ] {
+        bindings.insert(
+            id.into(),
+            ShortcutBinding {
+                id: id.into(),
+                name: name.into(),
+                description: name.into(),
+                default_binding: key.into(),
+                current_binding: key.into(),
+            },
+        );
+    }
     // Saylo voice commands: Ctrl + Caps Lock. Plain Caps Lock stays dictation
     // and Shift + Caps Lock stays the real Caps Lock toggle.
     #[cfg(target_os = "windows")]
@@ -1177,6 +1222,9 @@ pub fn get_default_settings() -> AppSettings {
         wake_word_dir: String::new(),
         wake_word_model: String::new(),
         accent_color: default_accent_color(),
+        wave_colors: default_wave_colors(),
+        wave_style: WaveStyle::default(),
+        flat_wave_colors: default_flat_wave_colors(),
         post_process_provider_id: default_post_process_provider_id(),
         post_process_providers: default_post_process_providers(),
         post_process_api_keys: default_post_process_api_keys(),
@@ -2131,6 +2179,31 @@ mod tests {
             settings.shortcut_activation,
             ShortcutActivation::HoldOrToggle
         );
+    }
+
+    #[test]
+    fn old_settings_get_the_default_wave_palette() {
+        let mut old = serde_json::to_value(get_default_settings()).unwrap();
+        for key in ["wave_colors", "wave_style", "flat_wave_colors"] {
+            old.as_object_mut().unwrap().remove(key);
+        }
+        let restored: AppSettings = serde_json::from_value(old).unwrap();
+        assert_eq!(restored.wave_colors, default_wave_colors());
+        assert_eq!(restored.flat_wave_colors, default_flat_wave_colors());
+        assert_eq!(restored.wave_style, WaveStyle::Aurora);
+    }
+
+    #[test]
+    fn wave_style_survives_a_restart_without_changing_overlay_layout() {
+        let mut settings = get_default_settings();
+        settings.overlay_style = OverlayStyle::Minimal;
+        for style in [WaveStyle::Echo, WaveStyle::Staccato, WaveStyle::Aurora] {
+            settings.wave_style = style;
+            let json = serde_json::to_string(&settings).unwrap();
+            let restored: AppSettings = serde_json::from_str(&json).unwrap();
+            assert_eq!(restored.wave_style, style);
+            assert_eq!(restored.overlay_style, OverlayStyle::Minimal);
+        }
     }
 
     #[test]

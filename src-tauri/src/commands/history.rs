@@ -86,6 +86,9 @@ pub async fn transcribe_file(
     jobs: State<'_, Arc<TranscriptionJobManager>>,
     path: String,
 ) -> Result<HistoryEntry, String> {
+    if crate::studio::private() {
+        return Err("private".into());
+    }
     let jobs = Arc::clone(&jobs);
     tauri::async_runtime::spawn_blocking(move || jobs.transcribe_file(PathBuf::from(path)))
         .await
