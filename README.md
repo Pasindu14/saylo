@@ -8,6 +8,14 @@ Saylo is built on [Handy](https://github.com/cjpais/Handy) by CJ Pais, an open-s
 
 From [Bitlabs](https://bitlabs.it.com), Sri Lanka.
 
+## New in 0.11.0: Saylo Studio
+
+Select some text, hold Alt + Caps Lock, say "make this shorter", check the preview, replace.
+
+[![Saylo 0.11.0 launch video](docs/saylo/saylo-0.11.0.jpg)](docs/saylo/saylo-0.11.0.mp4)
+
+[Download](https://github.com/Pasindu14/saylo/releases/latest) · [Launch post on X](https://x.com/PasinduDulanjay/status/2133119401977422266) · Video music: Sascha Ende, [ende.app](https://ende.app) (CC BY 4.0)
+
 ## Features
 
 | | Feature | How |
