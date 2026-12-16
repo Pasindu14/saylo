@@ -1,7 +1,9 @@
 @import "../styles/theme.css";
 
 :root {
-  /* Aurora Glass uses the same ink surface in both desktop themes. */
+  /* Saylo Flow Bar: a black pill with a slowly spinning rainbow rim and a thin
+     white waveform. It stays dark in both app themes, so these tokens are fixed
+     rather than following theme.css. Spec: docs/saylo/flow-bar-spec.md */
   --s-font:
     "Jost Variable", Jost, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
@@ -15,7 +17,8 @@
   --s-border: transparent;
   --s-hair: rgba(255, 255, 255, 0.1);
 
-  --fb-rim: transparent;
+  /* Rim: a faint 1px hairline, no glow. */
+  --fb-rim: transparent; /* no white hairline: just the black pill */
   --fb-rim-width: 1px;
 
   /* Card geometry — single source of truth for the visible overlay sizes. The
@@ -23,14 +26,14 @@
      the card's max footprint (--ov-work-w for compact, --ov-open-w for Live),
      since the card is anchored flush to the screen edge in CSS. Keep overlay.rs
      in sync when these change. */
-  --ov-rest-w: 202px; /* resting compact pill: just the wave line */
+  --ov-rest-w: 152px; /* resting compact pill: just the wave line */
   --ov-pill-w: 184px; /* base width / Live pill before it opens or collapses */
   --ov-work-w: 216px; /* working pill (transcribing / polishing) -- wide enough to
                          center longer labels; shared by Live (collapsed) + minimal */
   --ov-open-w: 392px; /* Live panel, expanded */
   --ov-base-h: 40px; /* control-row height (.sbase) */
   --ov-cap-max-h: 64px; /* max height of the scrolling live-text region */
-  /* Transparent margin round the card so its shadow isn't clipped by the
+  /* Transparent margin round the card so its neon glow isn't clipped by the
      window edge. overlay.rs adds 2 × this to the window size and pulls the
      screen-edge offset in by the same amount, so the pill doesn't move. */
   --ov-glow: 14px;
@@ -41,8 +44,6 @@
   --ov-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ov-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ov-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  /* Slight overshoot, for small things that "land" (badges, icons). */
-  --ov-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 /* ============================================================
    Unified overlay stage — one fixed, transparent container shared by the compact
@@ -112,7 +113,7 @@
   margin: 0;
 }
 
-/* Shared base card. */
+/* Shared base card. Flat: theme surface + hairline border, no shadow or blur. */
 .scard {
   width: var(--ov-pill-w);
   /* Never wider than the window: an unaccounted content zoom degrades to a
@@ -184,30 +185,12 @@
    sets it inline, which keeps it animatable. */
 .scard.compact {
   --pill-w: var(--ov-rest-w);
-  /* Unfurls sideways from a dot-sized capsule, so pressing the hotkey reads as
-     the pill opening for you. Quick: it answers a key pressed all day. */
-  animation: scard-unfurl 240ms var(--ov-ease-out);
+  animation: none;
   width: var(--pill-w);
   border-radius: 24px;
   /* State changes (recording -> working, notice, status) are the system
      responding: keep them under 300ms. One radius for every compact form. */
-  transition:
-    width 250ms var(--ov-ease-in-out),
-    transform 200ms var(--ov-ease-out);
-}
-@keyframes scard-unfurl {
-  from {
-    width: 44px;
-    opacity: 0;
-  }
-  40% {
-    opacity: 1;
-  }
-}
-/* Exit: the container fades (.ov-fade) while the pill sinks back a touch.
-   Finishes inside the 300ms before overlay.rs hides the window. */
-.ov-fade:not(.show) .scard.compact {
-  transform: scale(0.92);
+  transition: width 250ms var(--ov-ease-in-out);
 }
 .scard.compact .sbase {
   height: 44px;
@@ -238,13 +221,6 @@
   height: 16px;
   flex: none;
   color: var(--notice);
-  animation: sicon-pop 420ms var(--ov-ease-spring) 80ms both;
-}
-/* An error also gives one short shake once the badge has landed. */
-.scard.level-error .nglyph {
-  animation:
-    sicon-pop 420ms var(--ov-ease-spring) 80ms both,
-    sicon-shake 360ms var(--ov-ease-in-out) 420ms;
 }
 .nlabel {
   font-size: 12px;
@@ -317,23 +293,7 @@
   margin: auto 0 0;
 }
 .stext-cap .tentative {
-  /* Words still being decided are a touch dimmer; they brighten as they
-     commit, so the line visibly "settles". */
   color: inherit;
-  opacity: 0.62;
-}
-/* Each committed word rises out of a blur. */
-.sword {
-  /* inline-block so the blur renders in every engine; the space between
-     words sits outside the span so lines still wrap normally. */
-  display: inline-block;
-  animation: sword-in 320ms var(--ov-ease-out) both;
-}
-@keyframes sword-in {
-  from {
-    opacity: 0.4;
-    filter: blur(3px);
-  }
 }
 .stext-cap .sloading {
   color: var(--s-muted);
@@ -392,79 +352,46 @@
   opacity: 1;
 }
 
-.wave-switch {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  min-width: 0;
-  max-width: 190px;
-  height: 100%;
-  position: relative;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  cursor: pointer;
-  border-radius: 20px;
-}
-.wave-switch:focus-visible {
-  outline: 1px solid var(--s-text);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .wave-switch .swline {
-    transition: scale 200ms var(--ov-ease-out);
-  }
-  .wave-switch:active .swline {
-    scale: 0.96 0.86;
-    transition-duration: 75ms;
-  }
-  .sx-glyph {
-    transition:
-      scale 160ms var(--ov-ease-out),
-      border-radius 160ms;
-  }
-  .sx:hover .sx-glyph {
-    scale: 1.12;
-    border-radius: 3px;
-  }
-  .sx:active .sx-glyph {
-    scale: 0.84;
-  }
-}
-/* One opaque silhouette. Keep the two silver highlights inside it so the
-   desktop cannot show through a bright, partially covered edge pixel. */
-.scard.clisten,
-.scard:has(.wave-switch) {
-  background:
-    url("./glass-rim.svg") center / 100% 100% no-repeat padding-box,
-    radial-gradient(ellipse 45% 35% at 13% -22%, #282d37, transparent)
-      border-box,
-    radial-gradient(ellipse 40% 35% at 88% 125%, #2e242a, transparent)
-      border-box,
-    #040405 border-box;
-  box-shadow:
-    inset 0 0 3px rgb(230 235 255 / 9%),
-    0 2px 3px rgb(0 0 0 / 15%),
-    0 7px 11px -4px rgb(15 12 24 / 39%);
-}
-.scard.open:has(.wave-switch) {
-  background: #040405;
-}
+/* Waveform: one smooth line that swells with the voice, plus a faint ghost
+   line (WaveLine.tsx draws the paths). Dim and flat until mic samples flow. */
 .swline {
   display: block;
-  width: 100%;
-  height: 38px;
-  max-width: 190px;
+  flex: none;
+  overflow: visible;
 }
-.scard.compact .swline {
-  height: 42px;
+.swline path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.swline-main {
+  stroke: var(--wave-color, #fff);
+  stroke-width: 2.2;
+}
+.swline-ghost {
+  stroke: var(--wave-color, #fff);
+  stroke-width: 1.5;
+  opacity: 0.32;
 }
 .swline.arming {
-  opacity: 0.5;
+  opacity: 0.4;
+  animation: swline-arming 900ms ease-in-out infinite;
 }
+@keyframes swline-arming {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+/* Listening pill: just the wave. The stop button fades in on hover (release
+   Caps Lock or press Esc works too). The pill grows 38px (19px each side, it's
+   centred) and the wave shifts left with a transform -- not padding -- so the
+   move is composite-only and lands in sync with the width. */
 .scard.clisten .sbase {
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0 6px;
+  padding: 0 18px;
+}
+.scard.clisten .sbase-main {
+  transition: transform 250ms var(--ov-ease-in-out);
 }
 .scard.clisten .sbase-r {
   position: absolute;
@@ -473,65 +400,31 @@
   transform: translateY(-50%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 160ms var(--ov-ease-out);
+  transition: opacity 180ms var(--ov-ease-out);
 }
-.scard.clisten .sbase-main {
-  transform-origin: left center;
-  transition: transform 220ms var(--ov-ease-out);
-}
+/* Gated so a tap on a touchscreen laptop doesn't fire a sticky hover. */
 @media (hover: hover) and (pointer: fine) {
-  /* Leave the shell anchored. Make space for the existing hover controls
-     without changing the dimensions of the waveform's backing buffer. */
-  .scard.compact.clisten:hover .sbase-main {
-    transform: scaleX(var(--hover-wave-scale, 0.81));
+  .scard.compact.clisten:hover {
+    width: calc(var(--pill-w) + 38px);
+  }
+  /* Recentre the wave in the space left of the stop button (same spot the
+     old padding-right: 48px gave). */
+  .scard.clisten:hover .sbase-main {
+    transform: translateX(-16px);
   }
   .scard.clisten:hover .sbase-r {
     opacity: 1;
     pointer-events: auto;
-    transition-delay: 60ms;
+    transition-delay: 120ms;
   }
 }
-.scard.clisten:focus-within .sbase-r {
-  opacity: 1;
-  pointer-events: auto;
-}
-.scard.compact.clisten:focus-within .sbase-main {
-  transform: scaleX(var(--hover-wave-scale, 0.81));
-}
-/* The compact monochrome designs share the same footprint. Keep the
-   transcript panel and command labels at their normal widths. */
-.scard:not([data-wave-style="aurora"]):has(.wave-switch) {
-  background: #0a0a0a border-box;
-  box-shadow: none;
-}
-.scard:not([data-wave-style="aurora"]) .swline {
-  max-width: 88px;
-  height: 24px;
-}
-.scard.compact:not([data-wave-style="aurora"]).clisten:not(.ccommand) {
-  --pill-w: 110px;
-  --hover-wave-scale: 0.76;
-}
-.scard.compact:not([data-wave-style="aurora"]).clisten:not(.ccommand) .sbase {
-  height: 28px;
-}
-.scard.compact:not([data-wave-style="aurora"]).clisten .sbase-r {
-  right: 3px;
-}
-.scard.compact:not([data-wave-style="aurora"]).clisten .sx {
-  width: 24px;
-  height: 24px;
-}
-.scard.compact:not([data-wave-style="aurora"]).clisten .sx-glyph {
-  width: 8px;
-  height: 8px;
-}
-.scard.compact .sbase {
-  transition: height 220ms var(--ov-ease-out);
-}
+
 /* Saylo voice commands --------------------------------------------------- */
+/* Command takes are wider to fit the tag; status rows wider still for labels
+   like "Finding \u201clofi girl\u201d on YouTube\u2026" (window max is 266px). */
 .scard.compact.ccommand {
-  --pill-w: 222px;
+  --pill-w: 172px;
+  --wave-color: var(--s-accent);
 }
 /* Status pill: hugs its text and wraps to two lines rather than cutting a long
    Claude result off. RecordingOverlay.tsx measures the label and sets the width
@@ -569,7 +462,6 @@
   line-height: 1;
   color: var(--s-accent);
   margin-inline-end: -2px;
-  animation: sicon-pop 320ms var(--ov-ease-spring) both;
 }
 .sbase.scmd .sbase-main {
   justify-content: flex-start;
@@ -591,57 +483,10 @@
   color: var(--s-surface);
   background: var(--s-accent);
 }
-.scmd-icon {
-  animation: sicon-pop 420ms var(--ov-ease-spring) both;
-}
 .scmd-failed .scmd-icon,
 .scmd-none .scmd-icon {
   background: #6b6b6b;
   color: #fff;
-}
-.scmd-failed .scmd-icon {
-  animation:
-    sicon-pop 420ms var(--ov-ease-spring) both,
-    sicon-shake 360ms var(--ov-ease-in-out) 300ms;
-}
-/* Done: one ring ripples out of the check. */
-.scmd-done .scmd-icon {
-  position: relative;
-}
-.scmd-done .scmd-icon::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 1.5px solid var(--s-accent);
-  opacity: 0;
-  animation: sicon-ripple 600ms var(--ov-ease-out) 180ms;
-}
-@keyframes sicon-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.3);
-  }
-}
-@keyframes sicon-shake {
-  20%,
-  60% {
-    transform: translateX(-2.5px);
-  }
-  40%,
-  80% {
-    transform: translateX(2.5px);
-  }
-}
-@keyframes sicon-ripple {
-  from {
-    opacity: 0.8;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(2.2);
-  }
 }
 .scmd-failed .swork-label,
 .scmd-none .swork-label {
@@ -726,41 +571,6 @@
     filter: blur(2px);
   }
 }
-/* Working labels ("Transcribing...", a command's live step): a soft highlight
-   sweeps through the text so a wait never looks frozen. */
-.sshimmer {
-  --sh-base: var(--s-muted);
-  --sh-hi: var(--s-text);
-  color: transparent;
-  background: linear-gradient(
-      90deg,
-      var(--sh-base) 0%,
-      var(--sh-base) 40%,
-      var(--sh-hi) 50%,
-      var(--sh-base) 60%,
-      var(--sh-base) 100%
-    )
-    0 0 / 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation:
-    swork-label-in 150ms var(--ov-ease-out) 100ms both,
-    sshimmer 1.8s linear 250ms infinite;
-}
-.sbase.scmd .sshimmer {
-  /* Beats `.sbase.scmd .swork-label`'s solid colour, which would hide the sweep. */
-  color: transparent;
-  --sh-base: #b9b8b5;
-  --sh-hi: #fff;
-}
-@keyframes sshimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
-  }
-}
 /* Reduced motion: keep the fades (they explain state), drop movement --
    no pop scale, no exit scale, no width/height morphs, no hover slide. */
 @media (prefers-reduced-motion: reduce) {
@@ -779,34 +589,16 @@
   .stext {
     transition-property: opacity;
   }
-  .scard.compact .sbase,
   .scard.clisten .sbase-main,
-  .scard.clisten .sbase-r {
+  .scard.clisten:hover .sbase-main {
     transition: none;
+    transform: none;
   }
   .sx:active {
     transform: none;
   }
-  .swork-label,
-  .sshimmer {
-    animation: scard-fade 150ms var(--ov-ease-out) both;
-  }
-  .ov-fade:not(.show) .scard.compact {
-    transform: none;
-  }
-  .nglyph,
-  .scard.level-error .nglyph,
-  .scmd-tag,
-  .scmd-icon,
-  .scmd-failed .scmd-icon {
-    animation: scard-fade 200ms var(--ov-ease-out) both;
-  }
-  .scmd-done .scmd-icon::after {
-    animation: none;
-  }
-  /* Words just appear. */
-  .sword {
-    animation: none;
+  .swork-label {
+    animation-name: scard-fade;
   }
 }
 @keyframes scard-fade {

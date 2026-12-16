@@ -9,20 +9,13 @@ import type {
   StreamPhaseEvent,
   StreamTextEvent,
   StreamWorkKind,
-  WaveStyle,
 } from "@/bindings";
 import { NoticeBadgeIcon } from "@/components/icons/NoticeBadgeIcon";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
 import { noticeDisplay } from "@/lib/notices";
 import type { ModelStateEvent } from "@/lib/types/events";
 import { getLanguageDirection } from "@/lib/utils/rtl";
-import { quickSwitch } from "./quickSwitch";
 import { WaveLine } from "./WaveLine";
-import {
-  DEFAULT_WAVE_COLORS,
-  FLAT_WAVE_COLORS,
-  waveColors,
-} from "./waveColors";
 
 type OverlayState =
   | "recording"
@@ -69,17 +62,14 @@ interface CommandStatus {
 const RecordingOverlay: React.FC = () => {
   const { t } = useTranslation();
   const [isVisible, setIsVisible] = useState(false);
-  // True for the fade after `hide-overlay`, so the pill can animate out
-  // instead of vanishing the moment it is hidden.
+  // True for the fade after `hide-overlay`, so the pill animates out instead
+  // of vanishing the moment it is hidden.
   const [leaving, setLeaving] = useState(false);
   const [state, setState] = useState<OverlayState>("recording");
   // `Stream::play()` returning does not mean hardware callbacks are flowing.
   // Stay visually in an arming state until the backend processes the first
   // actual microphone sample chunk.
   const [captureReady, setCaptureReady] = useState(false);
-  const [colors, setColors] = useState(DEFAULT_WAVE_COLORS);
-  const [flatColors, setFlatColors] = useState(FLAT_WAVE_COLORS);
-  const [waveStyle, setWaveStyle] = useState<WaveStyle>("aurora");
   // Recording starts while the model loads in the background. Say so, otherwise
   // a cold start looks like an empty Live preview that ignores speech, then a
   // hung "Transcribing..." spinner. Once recording stops, any in-flight load is
@@ -134,43 +124,6 @@ const RecordingOverlay: React.FC = () => {
         setNotice(event.payload);
       });
 
-      let paletteRevision = 0;
-      const unlistenStyle = await listen<WaveStyle>(
-        "wave-style-changed",
-        ({ payload }) => {
-          paletteRevision++;
-          setWaveStyle(payload);
-        },
-      );
-      const unlistenFlat = await listen<string[]>(
-        "flat-wave-colors-changed",
-        ({ payload }) => {
-          paletteRevision++;
-          setFlatColors(waveColors(payload, FLAT_WAVE_COLORS));
-        },
-      );
-      const unlistenColors = await listen<string[]>(
-        "wave-colors-changed",
-        (event) => {
-          paletteRevision++;
-          setColors(waveColors(event.payload));
-        },
-      );
-
-      // Prime the hidden overlay before the first shortcut so it opens at
-      // the saved size. Ignore an older read if a live change overtakes it.
-      const syncAppearance = async () => {
-        const revision = ++paletteRevision;
-        const result = await commands.getAppSettings();
-        if (result.status !== "ok" || revision !== paletteRevision) return;
-        const settings = result.data;
-        setWaveStyle(settings.wave_style ?? "aurora");
-        setColors(waveColors(settings.wave_colors));
-        setFlatColors(waveColors(settings.flat_wave_colors, FLAT_WAVE_COLORS));
-        setPosition(settings.overlay_position === "top" ? "top" : "bottom");
-      };
-      void syncAppearance().catch(console.error);
-
       const unlistenShow = await listen("show-overlay", async (event) => {
         const overlayState = event.payload as OverlayState;
         clearTimeout(fadeTimerRef.current);
@@ -191,7 +144,20 @@ const RecordingOverlay: React.FC = () => {
         // drew. Language and placement rarely change, so last session's
         // values are right almost always and get corrected a moment later.
         void syncLanguageFromSettings();
-        void syncAppearance().catch(console.error);
+        // The Live panel flows downward from a top overlay and upward from a
+        // bottom one; read the placement so the layout can flip to match.
+        commands
+          .getAppSettings()
+          .then((settings) => {
+            if (settings.status === "ok") {
+              setPosition(
+                settings.data.overlay_position === "top" ? "top" : "bottom",
+              );
+            }
+          })
+          .catch(() => {
+            // Keep the previous/default placement if settings can't be read.
+          });
         setState(overlayState);
         if (overlayState === "streaming") {
           setPhase("listening");
@@ -276,7 +242,6 @@ const RecordingOverlay: React.FC = () => {
 
       return () => {
         unlistenNotice();
-        unlistenColors();
         unlistenShow();
         unlistenHide();
         unlistenCommandMode();
@@ -290,10 +255,7 @@ const RecordingOverlay: React.FC = () => {
       };
     };
 
-    const listeners = setupEventListeners();
-    return () => {
-      void listeners.then((dispose) => dispose());
-    };
+    setupEventListeners();
   }, []);
 
   // Elapsed capture timer starts only once microphone samples are flowing.
@@ -370,13 +332,7 @@ const RecordingOverlay: React.FC = () => {
     : t("overlay.transcribing");
 
   // ---- Shared building blocks (one visual language for every overlay form) ----
-  const waveform = (
-    <WaveLine
-      ready={captureReady}
-      style={waveStyle}
-      colors={waveStyle === "aurora" ? colors : flatColors}
-    />
-  );
+  const waveform = <WaveLine ready={captureReady} />;
 
   const cancelBtn = (
     <button
@@ -400,15 +356,7 @@ const RecordingOverlay: React.FC = () => {
             {t("overlay.commandTag")}
           </span>
         )}
-        <button
-          type="button"
-          className="wave-switch"
-          title={t("studio.switch")}
-          aria-label={t("studio.switch")}
-          onClick={() => void quickSwitch().catch(console.error)}
-        >
-          {waveform}
-        </button>
+        {waveform}
       </div>
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
@@ -423,7 +371,7 @@ const RecordingOverlay: React.FC = () => {
     <div className="sbase">
       <div className="sbase-main">
         <span className="sspinner" />
-        <span className="swork-label sshimmer">{label}</span>
+        <span className="swork-label">{label}</span>
       </div>
       <div className="sbase-r">{showCancel && cancelBtn}</div>
     </div>
@@ -450,7 +398,6 @@ const RecordingOverlay: React.FC = () => {
   if (state === "streaming" || liveNotice) {
     const hasText =
       streamText.committed.length > 0 || streamText.tentative.length > 0;
-    const committedWords = streamText.committed.split(/\s+/).filter(Boolean);
     const working = !liveNotice && phase === "working";
     // A notice keeps the transcript; with none, the panel explains the notice.
     const noticeText =
@@ -474,7 +421,6 @@ const RecordingOverlay: React.FC = () => {
         {noticeProbe}
         <div
           key={session}
-          data-wave-style={waveStyle}
           className={`scard ${open ? "open" : ""} ${collapsed ? "working" : ""} ${
             isVisible ? "" : "leaving"
           } ${noticeClass}`}
@@ -495,15 +441,8 @@ const RecordingOverlay: React.FC = () => {
                     </span>
                   )}
                   {noticeText && <span className="ndetail">{noticeText}</span>}
-                  {/* One span per word, keyed by position: words already on
-                      screen keep their node, so only new words play the
-                      fade-in as speech is committed. */}
                   <span className="committed">
-                    {committedWords.map((word, i) => (
-                      <React.Fragment key={i}>
-                        <span className="sword">{word}</span>{" "}
-                      </React.Fragment>
-                    ))}
+                    {streamText.committed ? streamText.committed + " " : ""}
                   </span>
                   <span className="tentative">{streamText.tentative}</span>
                   {/* Drop the blinking caret once finalizing — it's no longer
@@ -544,10 +483,7 @@ const RecordingOverlay: React.FC = () => {
               {status.phase === "done" ? "\u2713" : "\u2715"}
             </span>
           )}
-          <span
-            className={`swork-label ${busy ? "sshimmer" : ""}`}
-            title={status.label}
-          >
+          <span className="swork-label" title={status.label}>
             {status.label}
           </span>
         </div>
@@ -594,7 +530,6 @@ const RecordingOverlay: React.FC = () => {
         </span>
       )}
       <div
-        data-wave-style={waveStyle}
         className={`scard compact ${working && isVisible ? "cworking" : ""} ${
           commandStatus ? "cstatus" : commandMode && !working ? "ccommand" : ""
         } ${listening ? "clisten" : ""} ${noticeClass}`}

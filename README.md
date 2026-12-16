@@ -18,13 +18,7 @@ From [Bitlabs](https://bitlabs.it.com), Sri Lanka.
 | 📋 | **Snippets** | Say a short cue like "my email" and get the full text pasted. |
 | ↩️ | **"Send it"** | End with "send it" or "press enter" and Saylo pastes, then hits Enter. Good for chat apps. |
 | 🗣️ | **Voice commands** | Ctrl + Caps Lock: "open YouTube", "search for…", volume, media keys. A local model picks the action and Saylo's own code runs it. |
-| 🎨 | **Accent colours** | Pick an accent colour and customise the recording wave. |
-
-### Recording styles
-
-Open **General → Appearance → Wave style** to preview and select a recording pill. **Echo** draws a wave with a faint trailing line. **Staccato** uses 19 bouncing bars. Both are 112 × 30 pixels and share a colour palette. **Aurora** keeps its own colours. Previews use simulated speech, so you can try them without opening the microphone.
-
-[![Echo, Staccato and Aurora in the wave style picker](docs/saylo/wave-styles.png)](docs/saylo/wave-styles.mp4)
+| 🎨 | **Accent colours** | Pick your colour. The recording pill shows a live wave line while you talk. |
 
 ### Studio
 

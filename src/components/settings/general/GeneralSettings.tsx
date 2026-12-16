@@ -17,7 +17,6 @@ import { MuteWhileRecording } from "../MuteWhileRecording";
 import { ModelSettingsCard } from "./ModelSettingsCard";
 import { WakeWordToggle } from "../WakeWordToggle";
 import { AccentColorPicker } from "../AccentColorPicker";
-import { WaveColorPicker } from "../WaveColorPicker";
 import { PreferredLanguages } from "../PreferredLanguages";
 import { ChineseScriptSetting } from "../ChineseScript";
 import { isChinese } from "@/lib/utils/languageSuggestions";
@@ -88,7 +87,6 @@ export const GeneralSettings: React.FC = () => {
       </SettingsGroup>
       <SettingsGroup title={t("settings.appearance.title")}>
         <AccentColorPicker />
-        <WaveColorPicker />
       </SettingsGroup>
     </div>
   );
