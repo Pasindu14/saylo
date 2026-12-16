@@ -542,6 +542,18 @@ fn show_overlay_state(app_handle: &AppHandle, state: &str) {
     OVERLAY_SESSION_SHOWING.store(true, Ordering::SeqCst);
     OVERLAY_SESSION_LIVE.store(is_live_state(state), Ordering::SeqCst);
 
+    // Saylo: Notch Island (Windows) shows the session in the screen's notch when it's running and
+    // visible. Then the pill stays hidden; otherwise it shows as usual.
+    if crate::notch::show(state) {
+        OVERLAY_SHOW_GENERATION.fetch_add(1, Ordering::SeqCst);
+        if let Some(overlay_window) = app_handle.get_webview_window("recording_overlay") {
+            if overlay_window.is_visible().unwrap_or(false) {
+                let _ = overlay_window.hide();
+            }
+        }
+        return;
+    }
+
     // The rest queries monitors and the cursor and mutates window geometry. On
     // Linux the monitor/cursor lookups hit GDK/Xlib on the process's shared X11
     // connection, which is only safe from the GTK main thread — running them on
@@ -686,6 +698,8 @@ pub fn show_overlay_notice(app_handle: &AppHandle, notice: &Notice) {
         hide_recording_overlay(app_handle);
         return;
     }
+    // Notices show in the pill; the notch lets go of the session first.
+    crate::notch::hide();
     OVERLAY_SESSION_SHOWING.store(false, Ordering::SeqCst);
 
     let state = notice_state(OVERLAY_SESSION_LIVE.load(Ordering::SeqCst));
@@ -794,6 +808,7 @@ pub fn hide_recording_overlay(app_handle: &AppHandle) {
     }
     OVERLAY_SESSION_SHOWING.store(false, Ordering::SeqCst);
     OVERLAY_SESSION_LIVE.store(false, Ordering::SeqCst);
+    crate::notch::hide();
     // Always hide the overlay regardless of settings - if setting was changed while recording,
     // we still want to hide it properly
     if let Some(overlay_window) = app_handle.get_webview_window("recording_overlay") {
@@ -844,6 +859,13 @@ pub fn emit_levels(app_handle: &AppHandle, levels: &[f32]) {
     // For users with `overlay_style: none` (the Linux default) this skip
     // eliminates the upstream driver of that accumulation.
     if !OVERLAY_ENABLED.load(Ordering::Relaxed) {
+        return;
+    }
+
+    // Saylo: while the notch shows the session, the meter goes there and the hidden pill's webview
+    // gets nothing (which also spares it the per-event memory growth described above).
+    if crate::notch::is_showing() {
+        crate::notch::levels(levels);
         return;
     }
 

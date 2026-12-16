@@ -1,8 +1,13 @@
 {
+  "build": {
+    "beforeDevCommand": "bun run build:notch && bun run dev",
+    "beforeBuildCommand": "bun run build:notch && bun run build"
+  },
   "bundle": {
     "resources": {
       "resources": "resources",
       "transcribe-libs": "."
-    }
+    },
+    "externalBin": ["binaries/notch-island"]
   }
 }

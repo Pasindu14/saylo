@@ -45,3 +45,6 @@ result
 
 # Python bytecode (scripts/)
 __pycache__/
+
+# Notch Island sidecar, staged by scripts/build-notch.ts
+src-tauri/binaries/

@@ -17,6 +17,7 @@ mod languages;
 mod llm_client;
 mod managers;
 mod memory;
+mod notch;
 mod notices;
 mod overlay;
 mod paste_tx;
@@ -1151,6 +1152,9 @@ pub fn run(cli_args: CliArgs) {
             overlay::update_overlay_enabled_cache(
                 settings.overlay_style != settings::OverlayStyle::None,
             );
+
+            // Saylo: start the bundled Notch Island (Windows), which shows the overlay in the notch.
+            notch::start();
 
             // Pre-warm GPU/accelerator enumeration on a background thread. The first
             // device listing opens the GPU, which on macOS loads ggml's Metal library

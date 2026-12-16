@@ -73,6 +73,15 @@ Handy is a cross-platform desktop speech-to-text application built with Tauri 2.
 - `signal_handle.rs` - `send_transcription_input()` reusable function
 - `utils.rs` - Platform detection helpers
 
+### Notch Island (notch/, Windows only)
+
+A separate native Rust app (Win32 + DirectComposition, no webview) that turns the top of the screen into a Dynamic-Island notch with a dock, tray page and live activities. It shows Saylo's recording overlay in the notch:
+
+- `src-tauri/src/notch.rs` starts the bundled `notch-island.exe` with `--parent <pid>` and sends overlay states (`show recording`, `levels ...`, `hide`) as WM_COPYDATA. When the notch replies 1, the webview pill stays hidden.
+- `notch/src/saylo.rs` is the receiving end; `notch/src/dictation.rs` draws the meter.
+- `scripts/build-notch.ts` builds it and stages `src-tauri/binaries/notch-island-<triple>.exe` for `bundle.externalBin`; `tauri.windows.conf.json` runs it before `tauri dev` and `tauri build`.
+- It has its own Cargo.lock and target dir (`cd notch && cargo test`); `notch/dev.ps1` runs it standalone.
+
 ### Frontend Structure (src/)
 
 - `App.tsx` - Main component with onboarding flow

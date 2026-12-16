@@ -138,6 +138,7 @@ fn show(app: &AppHandle, phase: &str, label: &str) {
         return;
     }
     crate::overlay::show_processing_overlay(app);
+    crate::notch::label(label);
     let _ = app.emit_to(
         "recording_overlay",
         "command-status",
